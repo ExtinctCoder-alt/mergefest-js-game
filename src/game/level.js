@@ -6,13 +6,11 @@ import { ROUTE } from '../data/route.js';
 import { PLACES } from '../data/places.js';
 import { NIGHTS, EVENT_CHANCE } from '../data/nights.js';
 import { createRng } from '../engine/rng.js';
+import { advanceTraffic, setUpTraffic, SPAN, WRAP_LEFT, WRAP_RIGHT } from './traffic.js';
 
 // Keep the original four off-board tiles unless a longer kind needs more.
 // x is the left edge, so the longest thing must fit entirely to the left.
-const LONGEST = Math.max(...Object.values(KINDS).map((k) => k.len));
-export const SPAN = COLS + Math.max(4, LONGEST);
-const WRAP_LEFT = -LONGEST;
-const WRAP_RIGHT = WRAP_LEFT + SPAN;
+export { SPAN } from './traffic.js';
 const SIDES = [[0, -1], [1, 0], [-1, 0], [0, 1]];
 const PACK_GAP = 0.25; // space between dogs in one pack
 const MOVING = { road: true, track: true, lawn: true, path: true, ground: true };
@@ -65,6 +63,7 @@ export function generateDay(day, seed) {
   const night = pickNight(day, nights);
   if (night === 'rain') placePuddles(nights, lanes);
   if (night === 'thomso') placeCrowd(nights, lanes, diff);
+  lanes.forEach((lane, row) => setUpTraffic(lane, day, s, row, diff.gap));
   return {
     day,
     seed: s,
@@ -195,6 +194,10 @@ export function advanceLanes(lanes, dt, rng, onWake) {
   for (let r = 0; r < lanes.length; r++) {
     const lane = lanes[r];
     if (!lane.ents) continue;
+    if (lane.traffic) {
+      advanceTraffic(lane, dt);
+      continue;
+    }
     let speed = lane.speed;
     if (lane.nap) {
       lane.nap.timer -= dt;
