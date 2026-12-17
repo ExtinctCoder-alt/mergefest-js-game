@@ -21,6 +21,7 @@ export const KINDS = {
     lanes: ['road'], len: 1.3, speed: 3.2, from: 2,
     traffic: { mode: 'burst', from: 4, cue: 0.5, accelerate: 0.2, hold: 0.3, recover: 0.25, extra: 0.3, interval: [2, 5] },
   },
+  delivery: { lanes: ['road'], len: 1.5, speed: 4.5, from: 3 },
   buggy: { lanes: ['road'], len: 2.6, speed: 1.5, from: 1, joins: 'rickshaw', odds: 0.12, most: 1 },
   dog: { lanes: ['track', 'lawn'], len: 1, speed: 3.2, from: 1, pack: 3, naps: true },
   monkey: { lanes: ['path'], len: 0.8, speed: 2.6, from: 1 },
