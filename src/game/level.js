@@ -6,7 +6,7 @@ import { ROUTE } from '../data/route.js';
 import { PLACES } from '../data/places.js';
 import { NIGHTS, EVENT_CHANCE } from '../data/nights.js';
 import { createRng } from '../engine/rng.js';
-import { advanceTraffic, setUpTraffic, SPAN, WRAP_LEFT, WRAP_RIGHT } from './traffic.js';
+import { advanceTraffic, arrivalSeconds, setUpTraffic, SPAN, WRAP_LEFT, WRAP_RIGHT } from './traffic.js';
 
 // Keep the original four off-board tiles unless a longer kind needs more.
 // x is the left edge, so the longest thing must fit entirely to the left.
@@ -222,17 +222,20 @@ export function advanceLanes(lanes, dt, rng, onWake) {
 
 // Use the same inset edges as hitAt. Near the board edge the next approach
 // can start before the vehicle wraps, so count that warning for the next lap.
-export function approachingTraffic(lanes, row, col) {
+export function approachingTraffic(lanes, row, col, dt = 1 / 60) {
   let first = null;
   for (let r = row; r >= row - 1; r--) {
     const lane = lanes[r];
     if (lane?.type !== 'road' || !lane.speed) continue;
-    for (const e of lane.ents) {
+    for (const [index, e] of lane.ents.entries()) {
       const dir = e.dir || lane.dir;
       const gap = dir > 0 ? col + 0.3 - (e.x + e.len) : e.x - (col + 0.7);
       const pass = gap < 0 ? 2 : 1;
-      const seconds = (gap < 0 ? gap + SPAN : gap) / lane.speed;
-      if (e.warned >= pass || seconds <= 0 || seconds > 0.7) continue;
+      if (e.warned >= pass) continue;
+      const distance = gap < 0 ? gap + SPAN : gap;
+      if (distance <= 0) continue;
+      const seconds = arrivalSeconds(lane, index, distance, 0.7, dt);
+      if (seconds > 0.7) continue;
       if (!first || seconds < first.seconds) {
         first = { vehicle: e, pass, seconds, row: r, dir, kind: e.kind || lane.kind };
       }

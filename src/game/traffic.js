@@ -152,6 +152,43 @@ function cueFor(s, t) {
   return null;
 }
 
+// Travel along the lane, including the integral of the active speed profile.
+function travel(lane, event, index, seconds, elapsed = event?.elapsed) {
+  let distance = lane.speed * seconds;
+  if (event && event.delays[index] !== null) {
+    const settings = event.settings;
+    const t = elapsed - event.delays[index] - settings.cue;
+    const offset = settings.mode === 'pickup' ? pickupOffset : burstOffset;
+    distance += lane.speed * (offset(t + seconds, settings) - offset(t, settings));
+  }
+  return distance;
+}
+
+// Forecast the same deterministic event without consuming its random state.
+// Upcoming events are chosen while the lane advances uniformly, so the
+// relative spacing used to admit them is unchanged.
+export function arrivalSeconds(lane, index, gap, limit, dt) {
+  const traffic = lane.traffic;
+  if (!traffic) return gap / lane.speed;
+  let event = traffic.event;
+  let elapsed = event?.elapsed;
+  if (!event && traffic.until <= limit) {
+    const start = Math.max(0, (Math.ceil(traffic.until / dt) - 1) * dt);
+    event = chooseEvent({ ...lane, traffic: { ...traffic } });
+    elapsed = -start;
+  }
+  if (!event || event.delays[index] === null) return gap / lane.speed;
+  if (travel(lane, event, index, limit, elapsed) < gap) return Infinity;
+  let low = 0;
+  let high = limit;
+  for (let i = 0; i < 16; i++) {
+    const mid = (low + high) / 2;
+    if (travel(lane, event, index, mid, elapsed) < gap) low = mid;
+    else high = mid;
+  }
+  return high;
+}
+
 // Each manoeuvre is admitted only when its swept relative positions preserve
 // headway and a three-column opening at every wrap phase. Pickup followers
 // run the same profile at successive delays, whose maximum relative travel
@@ -165,17 +202,17 @@ export function advanceTraffic(lane, dt) {
   const event = traffic.event;
   for (let i = 0; i < lane.ents.length; i++) {
     const e = lane.ents[i];
-    let distance = lane.speed * dt;
+    const distance = travel(lane, event, i, dt);
     e.cue = null;
     if (event && event.delays[i] !== null) {
       const { settings: s } = event;
       const age = event.elapsed - event.delays[i];
       const t = age - s.cue;
-      const offset = s.mode === 'pickup' ? pickupOffset : burstOffset;
-      distance += lane.speed * (offset(t + dt, s) - offset(t, s));
       if (age + dt >= 0) e.cue = cueFor(s, t + dt);
     }
-    e.x = wrap(e.x + lane.dir * distance);
+    const next = e.x + lane.dir * distance;
+    if ((lane.dir > 0 ? next >= WRAP_RIGHT : next < WRAP_LEFT) && e.warned) e.warned--;
+    e.x = wrap(next);
     if (distance > EPSILON) e.phase += dt;
   }
   if (event) {
