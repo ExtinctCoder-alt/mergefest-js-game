@@ -8,6 +8,7 @@ const scenes = [
   { name: 'lecture-hall-blocks', seed: 3, day: 4, row: 24, ticks: 12, landmarks: ['apj', 'gargi', 'mgcl'] },
   { name: 'main-building', seed: 1, day: 4, row: 15, ticks: 15, landmarks: ['thomason'], kinds: ['cycle'] },
   { name: 'field-and-footpath', seed: 3, day: 4, row: 10, ticks: 11, kinds: ['monkey', 'scooter', 'jogger'] },
+  { name: 'thomso-crowd', seed: 6, day: 3, row: 13, ticks: 15, kinds: ['crowd'] },
   { name: 'mixed-rickshaw-lane', seed: 3, day: 4, row: 18, ticks: 16, kinds: ['rickshaw', 'buggy'], bothDirections: true },
   { name: 'mess-open', seed: 3, day: 4, row: 1, ticks: 14, kinds: ['dog'], closed: false },
   { name: 'mess-closed', seed: 3, day: 4, row: 1, ticks: 10, moment: 'closed', closed: true },
