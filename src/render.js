@@ -1,10 +1,11 @@
-import { COLS, ROWS, WIN_PAUSE } from './game/config.js';
+import { COLS, ROWS, WIN_PAUSE, HOP_TIME } from './game/config.js';
 import { playerPosition } from './game/game.js';
 import { drawSnack, drawKnocked, drawFx, drawBanner } from './sprites/effects.js';
 import { isBlocked } from './game/level.js';
 import { drawDinner, drawDinnerText, dinnerSpot } from './sprites/meal.js';
 import { drawPuddle, drawRain, drawNotes, createDark, litSpots, hasHeadlight } from './sprites/nights.js';
 import { SPRITES, drawStudent, drawGround, drawTree, drawLamp, drawLandmark, glow } from './sprites/index.js';
+import { drawTrafficCue } from './sprites/traffic-cue.js';
 
 const LAMP = 'rgba(255,196,110,0.22)';
 const HEADLIGHT = 'rgba(255,240,190,0.16)';
@@ -96,7 +97,10 @@ export function createRenderer(canvas) {
       for (const e of lane.ents) {
         if (e.x > COLS + 0.2 || e.x + e.len < -0.2) continue;
         const sprite = SPRITES[e.kind || lane.kind];
-        inTiles(T, e.x + e.len / 2, r + 0.5, (e.dir || lane.dir) < 0, () => sprite(ctx, e, lane));
+        inTiles(T, e.x + e.len / 2, r + 0.5, (e.dir || lane.dir) < 0, () => {
+          if (e.cue === 'lean') ctx.rotate(0.13);
+          sprite(ctx, e, lane);
+        });
       }
     }
 
@@ -194,6 +198,26 @@ export function createRenderer(canvas) {
     v.addColorStop(1, 'rgba(18,14,44,0.45)');
     ctx.fillStyle = v;
     ctx.fillRect(0, 0, W, H);
+
+    // Draw warnings independently of the vehicle art and above the weather
+    // and darkness layers, including hazards approaching the edge of a phone.
+    ctx.save();
+    ctx.setTransform(size.dpr, 0, 0, size.dpr, -ox * T * size.dpr, -oy * T * size.dpr);
+    for (const r of visible) {
+      const lane = lanes[r];
+      if (lane.type !== 'road') continue;
+      for (const e of lane.ents) {
+        if (!e.cue) continue;
+        const settings = lane.traffic.event?.settings;
+        const range = lane.speed * ((settings?.cue ?? 0.5) + HOP_TIME) * (1 + (settings?.extra ?? 0));
+        if (e.x + e.len < ox - (lane.dir > 0 ? range : 0) || e.x > ox + viewCols + (lane.dir < 0 ? range : 0)) continue;
+        const center = e.x + e.len / 2;
+        const cueX = center + lane.dir * (e.cue === 'lean' ? e.len * 0.3 : -e.len * 0.43);
+        const x = clamp(cueX, ox + 0.18, ox + viewCols - 0.18);
+        inTiles(T, x, r + 0.5, lane.dir < 0, () => drawTrafficCue(ctx, e.cue));
+      }
+    }
+    ctx.restore();
 
     if (state.banner) {
       if (!accent) accent = getComputedStyle(canvas).getPropertyValue('--accent').trim() || '#6435c9';
