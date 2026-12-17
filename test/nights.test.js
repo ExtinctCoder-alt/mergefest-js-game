@@ -72,8 +72,8 @@ test('events come about as often as EVENT_CHANCE says, and not in runs', () => {
   assert.ok(Math.abs(next / events - EVENT_CHANCE) < 0.07, `${next / events} of days after an event`);
 });
 
-// The fingerprint was taken from the game before it had night events. It
-// changes if you change how days are built: if you meant to, put in the new one.
+// Road layouts were deliberately revised for the traffic behaviours in #45.
+// This fingerprint still checks that night events don't change the base day.
 test('take the event away and every day is what it was before there were events', () => {
   const hash = createHash('sha256');
   for (const seed of SEEDS) {
@@ -86,7 +86,7 @@ test('take the event away and every day is what it was before there were events'
       hash.update(JSON.stringify(level));
     }
   }
-  assert.equal(hash.digest('hex'), '1a5fb0647e1d31aa31f0892f09eef6bb8a65dc87f4c72e58b8ce37f7d87a4225');
+  assert.equal(hash.digest('hex'), '52800a6d352d889844e1f48e13126735b1e174b3d9bd9a68af52a63e94bf52c3');
 });
 
 test('the banner and a toast name the event', () => {
