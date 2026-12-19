@@ -1,3 +1,7 @@
+import { createCuePicker } from './audio/cue.js';
+import { createSynth } from './audio/synth.js';
+import { loadBest, settleBest } from './best.js';
+import { COUNTDOWN } from './game/config.js';
 import { createGame } from './game/game.js';
 import { createRenderer } from './render.js';
 import { createView } from './ui/view.js';
@@ -6,9 +10,6 @@ import { startLoop } from './engine/loop.js';
 import { bindInput } from './engine/input.js';
 import { fitCanvas } from './engine/canvas.js';
 import { themeColor, themeTextColor } from './ui/theme.js';
-import { createCuePicker } from './audio/cue.js';
-import { createSynth } from './audio/synth.js';
-import { loadBest, settleBest } from './best.js';
 
 const MUTE_KEY = 'cross-to-the-mess:muted';
 const storage = () => localStorage;
@@ -88,17 +89,28 @@ class CrossToTheMess extends HTMLElement {
           view.toast(data);
         } else if (type === 'pause') {
           synth.suspend();
+          view.count(0);
+          view.setPaused();
           view.showOverlay('Paused', 'The mess clock has stopped too. Lucky you.', 'Resume');
+        } else if (type === 'countdown') {
+          if (data === COUNTDOWN) {
+            // Resume was just pressed: still inside the click or key press,
+            // which browsers need before they play sound again.
+            unlockAudio();
+            view.hideOverlay();
+            view.canvas.focus();
+          }
+          view.count(data);
         } else if (type === 'resume') {
-          unlockAudio();
-          view.hideOverlay();
-          view.canvas.focus();
+          view.count(0);
         } else if (type === 'over') {
           view.showOverlay(data.title, `${data.text} ${data.newBest ? 'New best!' : `Best: ${data.best}.`}`, 'Run again');
         }
         syncLoop();
       },
     });
+
+    view.pauseButton.addEventListener('click', () => game.pause());
 
     const renderer = createRenderer(view.canvas);
     const unfit = fitCanvas(view.canvas, (size) => {
@@ -156,8 +168,11 @@ class CrossToTheMess extends HTMLElement {
       else loop.stop();
     }
 
+    // A run pauses when the board scrolls off screen, so it can't carry on
+    // unseen when it scrolls back.
     const observer = new IntersectionObserver((entries) => {
       visible = entries[entries.length - 1].isIntersecting;
+      if (!visible) game.pause();
       syncLoop();
     });
     observer.observe(view.canvas);
@@ -170,6 +185,14 @@ class CrossToTheMess extends HTMLElement {
       syncLoop();
     };
     document.addEventListener('visibilitychange', onVisibilityChange);
+
+    // Another window took the keys. Focus moving into a frame on this same
+    // page blurs the window too, but the board is still in front of the player.
+    const onBlur = () => {
+      if (document.activeElement?.tagName === 'IFRAME') return;
+      game.pause();
+    };
+    window.addEventListener('blur', onBlur);
 
     this.game = game;
     this.teardown = () => {
@@ -185,6 +208,7 @@ class CrossToTheMess extends HTMLElement {
       view.canvas.removeEventListener('pointerdown', unlockAudio);
       view.canvas.removeEventListener('touchstart', unlockAudio);
       document.removeEventListener('visibilitychange', onVisibilityChange);
+      window.removeEventListener('blur', onBlur);
     };
   }
 

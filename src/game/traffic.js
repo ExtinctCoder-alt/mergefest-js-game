@@ -17,28 +17,23 @@ const wrap = (x) => WRAP_LEFT + mod(x - WRAP_LEFT);
 // wrap circle with these ranges, so the lane stays safe at any uniform phase.
 function safeLayout(ents, headway) {
   const sorted = [...ents].sort((a, b) => a.x - b.x);
-  const intervals = [];
+  const visibleStarts = COLS - TRAFFIC.safeColumns;
+  let firstStart;
+  let previousEnd;
   for (let i = 0; i < sorted.length; i++) {
     const end = sorted[i].x + sorted[i].len;
-    const next = i + 1 === sorted.length ? sorted[0].x + SPAN : sorted[i + 1].x;
-    const gap = next - end;
-    if (gap < headway - EPSILON) return false;
+    const next = sorted[(i + 1) % sorted.length].x + (i + 1 === sorted.length ? SPAN : 0);
+    if (next - end < headway - EPSILON) return false;
     const first = end - 0.3 + EPSILON;
     const last = next - (TRAFFIC.safeColumns - 1) - 0.7 - EPSILON;
     if (last - first < 1) continue;
-    const length = COLS - TRAFFIC.safeColumns + last - first;
-    if (length >= SPAN) { intervals.push([0, SPAN]); continue; }
-    const start = mod(-last);
-    intervals.push([start, Math.min(SPAN, start + length)]);
-    if (start + length > SPAN) intervals.push([0, start + length - SPAN]);
+    // Consecutive eligible gaps must have overlapping ranges of safe offsets.
+    if (previousEnd !== undefined && first - previousEnd > visibleStarts) return false;
+    firstStart ??= first;
+    previousEnd = last;
   }
-  intervals.sort((a, b) => a[0] - b[0]);
-  let covered = 0;
-  for (const [start, end] of intervals) {
-    if (start > covered) return false;
-    covered = Math.max(covered, end);
-  }
-  return covered >= SPAN;
+  // The final eligible gap must also reach the first one across the wrap.
+  return firstStart !== undefined && firstStart + SPAN - previousEnd <= visibleStarts;
 }
 
 function spaced(ents, gaps, anchor) {
@@ -80,7 +75,7 @@ function ensureLayout(lane, minimumGap) {
 
 function settingsFor(lane, entity, day) {
   const settings = KINDS[entity.kind || lane.kind].traffic;
-  return settings && day >= settings.from ? settings : null;
+  return day >= settings?.from ? settings : null;
 }
 
 export function setUpTraffic(lane, day, seed, row, minimumGap) {
@@ -110,11 +105,11 @@ function expanded(e, dir, extent) {
 }
 
 function planPickup(lane, index, s) {
-  const order = lane.ents.map((e, i) => ({ i, distance: mod((lane.ents[index].x - e.x) * lane.dir) }))
-    .sort((a, b) => a.distance - b.distance);
+  const distance = (i) => mod((lane.ents[index].x - lane.ents[i].x) * lane.dir);
+  const order = [...lane.ents.keys()].sort((a, b) => distance(a) - distance(b));
   for (const delayScale of [1, 0.5, 0.25]) {
     const delays = lane.ents.map(() => 0);
-    for (let i = 1; i < order.length; i++) delays[order[i].i] = i * s.followDelay * delayScale;
+    for (let i = 1; i < order.length; i++) delays[order[i]] = i * s.followDelay * delayScale;
     const occupied = lane.ents.map((e, i) => expanded(e, lane.dir, lane.speed * delays[i]));
     if (safeLayout(occupied, TRAFFIC.headway)) return { delays, duration: s.cue + s.brake + s.stop + s.accelerate + Math.max(...delays) };
   }
@@ -132,11 +127,12 @@ function planBurst(lane, index, s) {
 function chooseEvent(lane) {
   const traffic = lane.traffic;
   const rng = createRng(traffic.seed);
-  const candidates = lane.ents.map((e, index) => ({ index, settings: settingsFor(lane, e, traffic.day) })).filter((e) => e.settings);
+  const candidates = [...lane.ents.keys()].filter((i) => settingsFor(lane, lane.ents[i], traffic.day));
   const first = rng.int(0, candidates.length - 1);
   traffic.seed = rng.int(1, 2147483646);
   for (let i = 0; i < candidates.length; i++) {
-    const { index, settings } = candidates[(first + i) % candidates.length];
+    const index = candidates[(first + i) % candidates.length];
+    const settings = settingsFor(lane, lane.ents[index], traffic.day);
     const plan = settings.mode === 'pickup' ? planPickup(lane, index, settings) : planBurst(lane, index, settings);
     traffic.until = rng.range(...settings.interval);
     if (plan) return { ...plan, settings, elapsed: 0 };
