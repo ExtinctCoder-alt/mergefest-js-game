@@ -11,6 +11,7 @@ const internalProperties = [
   'onMove', 'onHold', 'onPause', 'onEvent', 'teardown', 'seatY', 'tableY', 'dpr',
   'surface', 'holding', 'swiping', 'unlock', 'silence', 'hud', 'announce',
   'destroy', 'muted', 'handle', 'prompt', 'toast', 'count', 'resize',
+  'hidePrompt', 'setAccent', 'draw', 'pick', 'int', 'off',
   // Internal configuration and transient event results.
   'safeColumns', 'followDelay', 'accelerate', 'recover', 'brake', 'depart',
   'headway', 'odds', 'joins', 'pack', 'naps', 'most', 'later', 'range', 'food',
@@ -19,7 +20,7 @@ const internalProperties = [
   'on', 'steps', 'sooner', 'early', 'title', 'left',
 ];
 
-const bundle = await build({
+const { outputFiles } = await build({
   entryPoints: ['src/index.js'],
   bundle: true,
   format: 'iife',
@@ -29,11 +30,12 @@ const bundle = await build({
   write: false,
 });
 
-// A second compression pass keeps the single-file game inside its gzip budget.
-const result = await minify(bundle.outputFiles[0].text, {
+// Upstream #144 uses two compression passes. On this bundle additional
+// passes increase the compressed size, so keep the measured smaller output.
+const { code } = await minify(outputFiles[0].text, {
   ecma: 2020,
-  compress: { passes: 3, sequences: false },
+  compress: { passes: 2, sequences: false },
   mangle: true,
 });
 await mkdir('dist', { recursive: true });
-await writeFile('dist/cross-to-the-mess.js', result.code);
+await writeFile('dist/cross-to-the-mess.js', code);

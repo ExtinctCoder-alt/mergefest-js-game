@@ -24,7 +24,12 @@ test('the production bundle plays, pauses and runs seeded traffic', async ({ pag
   const initialX = await vehicleX();
   await expect.poll(vehicleX).not.toBe(initialX);
   await canvas.focus();
+  // Seed 74 has the Gargi block immediately above the start. A blocked
+  // move must leave the day waiting; a free sideways step starts it.
   await page.keyboard.press('ArrowUp');
+  await expect(pause).toBeDisabled();
+  await expect.poll(() => page.evaluate(() => document.querySelector('cross-to-the-mess').game.state.clock)).toBe(0);
+  await page.keyboard.press('ArrowLeft');
   await expect(pause).toBeEnabled();
   await pause.click();
   await expect(page.getByRole('button', { name: 'Resume' })).toBeVisible();

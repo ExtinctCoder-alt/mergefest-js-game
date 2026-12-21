@@ -13,9 +13,24 @@ const roads = (lanes) => lanes.filter((lane) => lane.type === 'road');
 const distance = (lane, e, before) => ((e.x - before) * lane.dir + SPAN) % SPAN;
 
 test('Day 1 keeps its original layout and traffic trace for 100 seeds', () => {
+  // Upstream replaced area labels with IDs. Use the original labels when
+  // comparing the layout and movement to the pre-traffic fingerprint.
+  const areaLabels = {
+    mess: 'the mess',
+    gate: 'the bhawan gate',
+    lbs: 'LBS ground',
+    thomason: 'the Main Building',
+    road: 'the main road',
+    mgcl: 'MGCL',
+    lhc: 'the LHC',
+  };
   const hash = createHash('sha256');
   for (let seed = 1; seed <= 100; seed++) {
     const level = generateDay(1, seed);
+    for (const lane of level.lanes) {
+      assert.ok(Object.hasOwn(areaLabels, lane.area));
+      lane.area = areaLabels[lane.area];
+    }
     hash.update(JSON.stringify(level));
     const rng = createRng(seed);
     for (let tick = 0; tick < 120; tick++) {
