@@ -1,8 +1,8 @@
 import { themeColor, themeTextColor } from './ui/theme.js';
-import { addWords, lang, setLang } from './i18n/t.js';
-import { createGame } from './game/game.js';
+import { addWords, lang, setLang, t } from './i18n/t.js';
+import { createGame, timeText } from './game/game.js';
 import { runOptions } from './game/daily.js';
-import { resultText } from './ui/result.js';
+import { calendarNight } from './data/calendar.js';
 import { createRenderer } from './render.js';
 import { createView } from './ui/view.js';
 import { createAnnouncer } from './ui/announcer.js';
@@ -44,6 +44,14 @@ const LANGS = [
 const here = document.currentScript?.src || document.baseURI;
 const games = new Set(); // what to call when the language changes, one per game
 
+function calendarFor(run) {
+  if (!run.daily && !calendarNight(run.date)) return null;
+  return import('./calendar.js').then((module) => {
+    Object.assign(en, module.calendarWords);
+    return module;
+  }, () => null);
+}
+
 // Changes the language of every game on the page, and remembers it if the
 // visitor chose it. If its file can't be loaded, nothing changes.
 const loading = new Set();
@@ -75,13 +83,21 @@ class CrossToTheMess extends HTMLElement {
     if (oldValue !== newValue) this.updateTheme?.();
   }
 
-  connectedCallback() {
-    if (this.teardown) return;
+  async connectedCallback() {
+    if (this.teardown || this.loadingCalendar) return;
+    const options = () => runOptions(Number(this.getAttribute('seed')), this.hasAttribute('daily'), Date.now(), this.getAttribute('date'));
+    let run = options();
+    let calendarModule = calendarFor(run);
+    if (calendarModule) {
+      this.loadingCalendar = true;
+      calendarModule = await calendarModule;
+      this.loadingCalendar = false;
+      if (!this.isConnected) return;
+    }
+    let calendar = calendarModule?.calendarEvent(run.date);
     const root = this.shadowRoot || this.attachShadow({ mode: 'open' });
     const view = createView(root);
     const announcer = createAnnouncer(view.announce);
-
-    let run = runOptions(Number(this.getAttribute('seed')), this.hasAttribute('daily'), Date.now());
     const crossings = [];
     const seed = run.seed ?? Math.floor(Math.random() * 2147483646) + 1;
 
@@ -90,7 +106,7 @@ class CrossToTheMess extends HTMLElement {
     view.setMuted(cues.isMuted());
 
     const showResult = () => {
-      if (run.date) view.result(resultText(run.date, state, crossings), announcer);
+      if (run.daily) calendarModule?.showResult(view, announcer, run.date, state, crossings, t, timeText);
     };
 
     const { on, off } = listeners();
@@ -114,6 +130,7 @@ class CrossToTheMess extends HTMLElement {
     let practice;
     const game = createGame({
       seed,
+      calendar,
       best: loadBest(storage),
       onEvent(type, data) {
         if (type === 'over') {
@@ -133,7 +150,7 @@ class CrossToTheMess extends HTMLElement {
           view.hideOverlay();
           view.prompt([{ id: touch ? 'start.touch' : 'start.keys' }]);
         } else if (type === 'arrive') {
-          if (run.date) crossings.push(data);
+          if (run.daily) crossings.push(data);
           view.hideToast();
           renderer.setKeepOut(view.keepOutRects());
         } else if (type === 'toast') {
@@ -166,7 +183,7 @@ class CrossToTheMess extends HTMLElement {
     on(view.pauseButton, 'click', game.pause);
 
     const focusGame = () => (practice?.walk || view.canvas).focus();
-    const renderer = createRenderer(view.canvas);
+    const renderer = createRenderer(view.canvas, () => calendar);
     const motion = window.matchMedia?.('(prefers-reduced-motion: reduce)');
     let still = motion?.matches ?? false;
     if (motion?.addEventListener) on(motion, 'change', event => {
@@ -207,11 +224,19 @@ class CrossToTheMess extends HTMLElement {
     const prompt = [{ id: touch ? 'start.touch' : 'start.click' }];
     view.prompt(prompt);
 
-    on(view.overlayButton, 'click', () => {
+    on(view.overlayButton, 'click', async () => {
       if (state.mode === 'over') {
-        if (run.date) run = runOptions(0, true, Date.now());
+        run = options();
+        const pending = !calendarModule && calendarFor(run);
+        if (pending) {
+          view.overlayButton.disabled = true;
+          calendarModule = await pending;
+          view.overlayButton.disabled = false;
+          if (!this.isConnected) return;
+        }
+        calendar = calendarModule?.calendarEvent(run.date) ?? null;
         crossings.length = 0;
-        game.restart(run.date && run.seed);
+        game.restart(run.date && run.seed, calendar);
       } else game.resume();
       view.canvas.focus();
     });
@@ -258,12 +283,12 @@ class CrossToTheMess extends HTMLElement {
       const module = await import('./practice.js').catch(() => null);
       if (view.practice.hidden || !view.practice.isConnected) return;
       if (!module) return announcer.handle('toast', [{ id: 'retryPractice' }]);
-      practice = module.startPractice(view, announcer, createGame, seed, en, draw, () => {
+      practice = module.startPractice(view, announcer, createGame, state.level.seed, en, draw, () => {
         practice = null;
         view.prompt(prompt);
         draw();
         syncLoop();
-      });
+      }, calendar);
       practice.repeat();
       syncLoop();
     });

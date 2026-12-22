@@ -21,7 +21,7 @@ const MOVING = { road: true, track: true, lawn: true, path: true, ground: true }
 // Builds one day on the campus route: what moves in each lane, which way and
 // how fast, where the trees are and where each landmark stands. With `morning`,
 // builds the breakfast run that follows that day's dinner, at the same bhawan.
-export function generateDay(day, seed, morning = false) {
+export function generateDay(day, seed, morning = false, calendar = null) {
   const rng = createRng(morning ? morningSeed(day, seed) : (Math.imul(seed >>> 0, 31) + day * 7919) >>> 0);
   const diff = dayDifficulty(day);
   let dir = rng.next() < 0.5 ? 1 : -1;
@@ -64,9 +64,10 @@ export function generateDay(day, seed, morning = false) {
 
   const s = seed >>> 0;
   const nights = nightRng(day, s);
-  const night = morning ? null : pickNight(day, s, nights); // mornings are always clear
+  const night = morning ? null : calendar?.id || pickNight(day, s, nights);
   if (night === 'rain' || night === 'storm') placePuddles(nights, lanes);
   if (night === 'thomso') placeCrowd(nights, lanes, diff);
+  if (!morning) calendar?.adjust(lanes, nights, diff, placeCrowd);
   return {
     day,
     seed: s,
@@ -176,9 +177,8 @@ function placePuddles(rng, lanes) {
 // those gaps can't last. With no more than `most` groups it doesn't matter:
 // four of 1.6 tiles cover at most 6.4 of the board's 15, and leave at most five
 // gaps, so the widest is always (15 - 6.4) / 5 = 1.7 tiles or more.
-function placeCrowd(rng, lanes, diff) {
+function placeCrowd(rng, lanes, diff, lane = lanes.find((l) => l.type === 'field')) {
   const k = KINDS.crowd;
-  const lane = lanes.find((l) => l.type === 'field');
   lane.kind = 'crowd';
   lane.dir = rng.next() < 0.5 ? 1 : -1;
   lane.speed = k.speed * diff.speed * rng.range(...SPEED_RANGE);

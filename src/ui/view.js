@@ -30,7 +30,6 @@ svg{width:16px;height:16px;fill:none;stroke:currentColor;stroke-width:1.7;stroke
 .practice{position:absolute;z-index:1;top:45%;left:10%}
 .practice:not(:focus),.live{position:absolute;clip-path:inset(50%);width:1px;height:1px;overflow:hidden}
 .overlay{position:absolute;inset:0;display:grid;place-items:center;overflow:auto;padding:16px;background:#0009}
-.result{white-space:pre-line}
 .count{position:absolute;inset:0;display:grid;place-items:center;margin:0;color:#fff;font:900 clamp(72px,24vmin,160px)/1 Lato,Arial,sans-serif;text-shadow:0 2px 8px #000;pointer-events:none}
 .count.a{animation:pa .9s ease-out both}
 .count.b{animation:pb .9s ease-out both}
@@ -67,8 +66,6 @@ const HTML = `
   <div class="overlay" data-el="overlay" hidden>
     <div class="card">
       <h2 data-el="overlay-title"></h2><p data-el="overlay-text"></p>
-      <p class="result" data-el="result" hidden></p>
-      <button class="btn" type="button" data-el="copy" hidden></button>
       <button class="btn" type="button" data-el="overlay-btn"></button>
     </div>
   </div>
@@ -102,8 +99,6 @@ export function createView(root) {
   mountView(root);
   const $ = (name) => root.querySelector(`[data-el="${name}"]`);
   const toast = $('toast');
-  const copy = $('copy');
-  const result = $('result');
   const el = {
     practice: $('practice'),
     live: $('live'),
@@ -131,25 +126,7 @@ export function createView(root) {
 
   return {
     ...el,
-    result(text, announcer) {
-      result.hidden = copy.hidden = false;
-      result.textContent = text;
-      write('copy', { id: 'copy' });
-      copy.onclick = async function send() {
-        let copied = false;
-        try {
-          await navigator.clipboard.writeText(text);
-          copied = true;
-        } catch {
-          // Insecure contexts and denied permission both need manual copy.
-        }
-        if (copy.onclick !== send) return;
-        if (!copied) window.getSelection()?.selectAllChildren(result);
-        const message = [{ id: copied ? 'copied' : 'copyFailed' }];
-        write('overlay-text', message);
-        announcer.handle('toast', message);
-      };
-    },
+    write,
 
     hud(state) {
       const { level } = state;
@@ -220,8 +197,7 @@ export function createView(root) {
     },
 
     hideOverlay() {
-      copy.onclick = null;
-      copy.hidden = result.hidden = true;
+      this.resetResult?.();
       $('overlay').hidden = true;
     },
 

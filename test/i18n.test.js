@@ -14,9 +14,11 @@ import { resultText } from '../src/ui/result.js';
 import { createView } from '../src/ui/view.js';
 import { MENUS, CANTEEN } from '../src/data/menus.js';
 import english, { practiceWords } from '../src/i18n/en.js';
+import { calendarWords } from '../src/calendar.js';
 import hi from '../src/i18n/hi.js';
 import { addWords, setLang, t } from '../src/i18n/t.js';
 
+Object.assign(english, calendarWords);
 const en = { ...english, ...practiceWords };
 
 // Plays the same clumsy runs every time, and returns everything they say: the

@@ -3,7 +3,7 @@ import { describe, inspect, turns } from './game/practice.js';
 import { practiceWords } from './i18n/en.js';
 
 // Loaded on first use. The host owns the renderer and normal game loop.
-export function startPractice(view, announcer, createGame, seed, english, draw, close) {
+export function startPractice(view, announcer, createGame, seed, english, draw, close, calendar) {
   Object.assign(english, practiceWords);
   const { canvas, practice, live } = view;
   const walk = document.createElement('div');
@@ -22,7 +22,7 @@ export function startPractice(view, announcer, createGame, seed, english, draw, 
   view.hideToast();
 
   let last, hit;
-  const game = createGame({ seed, onEvent(type, data) {
+  const game = createGame({ seed, calendar, onEvent(type, data) {
     if (type === 'hit') hit = data;
   } });
   const { state } = game;
@@ -78,6 +78,7 @@ export function startPractice(view, announcer, createGame, seed, english, draw, 
 
   walk.focus();
   last = [{ id: 'intro' }, ...describe(state, true)];
+  if (state.level.night) last.splice(1, 0, { id: `night.${state.level.night}` });
   return {
     state,
     walk,

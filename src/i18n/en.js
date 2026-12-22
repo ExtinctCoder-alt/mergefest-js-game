@@ -31,6 +31,7 @@ export const practiceWords = {
   'kind.cycle': 'cycle',
   'kind.monkey': 'monkey',
   'kind.dog': 'dog',
+  'kind.crowd': 'group of students',
   'dir.1': 'left',
   'dir.-1': 'right',
   incoming: '{kind} from the {dir}, {turns} turns away.',
@@ -38,6 +39,21 @@ export const practiceWords = {
   clear: 'Clear.',
   road: 'Road.',
   safeStep: 'Safe this turn.',
+};
+
+// Shared by the calendar night and daily challenge module.
+export const calendarWords = {
+  'night.diwali': 'Diwali! Watch for faster dogs.',
+  'night.endsem': 'Endsems! Students crowd the library path.',
+  'night.winter': 'Winter break. Fewer joggers, more fog.',
+  'hit.endsem': 'You walked into students heading to MGCL.',
+  dailyResult: 'Cross to the Mess · {date}\nDay {day} · {score} pts\n{meals}',
+  'meal.mess': '🍛 Mess',
+  'meal.canteen': '🍜 Canteen',
+  noCrossings: 'No completed crossings.',
+  copy: 'Copy result',
+  copied: 'Copied',
+  copyFailed: 'Copy failed. Copy manually.',
 };
 
 export default {
@@ -168,13 +184,6 @@ export default {
   life: '+1 life',
 
   // Daily challenge results and clipboard feedback.
-  dailyResult: 'Cross to the Mess · {date}\nDay {day} · {score} pts\n{meals}',
-  'meal.mess': '🍛 Mess',
-  'meal.canteen': '🍜 Canteen',
-  noCrossings: 'No completed crossings.',
-  copy: 'Copy result',
-  copied: 'Copied',
-  copyFailed: 'Copy failed. Copy manually.',
 
   // Shown until the first move of a run. The board has the keys after a restart.
   'start.click': 'Click the board, or Tab to it and press an arrow key, to start running',

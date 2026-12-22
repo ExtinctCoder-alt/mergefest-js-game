@@ -16,4 +16,5 @@ export const PRIVATE = `
   age announce area capture closesIn destroy dpr draw handle hold hud len
   onEvent onHold onMove onPause pick resize roll says setAccent silence steps
   getUp prompt unlock soon storm morning nap range int next wait seated big fade pass vehicle
+  loadingCalendar resetResult hitId adjust paint daily seed surface long count write
 `.trim().split(/\s+/);
