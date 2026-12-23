@@ -6,6 +6,11 @@
 //            message called 'blank.value', its words go in instead: {place}
 //            with 'lhc' becomes the text of 'place.lhc'
 //   [...]    one line is picked at random
+export const runWords = {
+  topRuns: 'Top 5 runs',
+  runEntry: '{score} pts · Day {day} · {date}',
+};
+
 export const practiceWords = {
   direction: '{side}',
   late: 'Mess closed. Head to the canteen.',
@@ -41,26 +46,19 @@ export const practiceWords = {
   safeStep: 'Safe this turn.',
 };
 
-// Shared by the calendar night and daily challenge module.
+// Loaded with the calendar night module.
 export const calendarWords = {
   'night.diwali': 'Diwali! Watch for faster dogs.',
   'night.endsem': 'Endsems! Students crowd the library path.',
   'night.winter': 'Winter break. Fewer joggers, more fog.',
   'hit.endsem': 'You walked into students heading to MGCL.',
-  dailyResult: 'Cross to the Mess · {date}\nDay {day} · {score} pts\n{meals}',
-  'meal.mess': '🍛 Mess',
-  'meal.canteen': '🍜 Canteen',
-  noCrossings: 'No completed crossings.',
-  copy: 'Copy result',
-  copied: 'Copied',
-  copyFailed: 'Copy failed. Copy manually.',
 };
 
 export default {
   practice: 'Practice with a screen reader',
   retryPractice: 'Could not load practice.',
   calendarLoading: 'Loading the campus calendar…',
-  calendarFailed: 'Calendar unavailable. Special nights and daily result sharing could not load.',
+  calendarFailed: 'Calendar unavailable. Special nights could not load.',
   // What the game says when something goes wrong, by what hit the student (see
   // src/game/kinds.js).
   'hit.cycle': [
@@ -184,12 +182,20 @@ export default {
   points: '+{points}',
   samosa: 'Samosa! +{points}',
   chai: 'Chai! More time',
+  coffee: 'Cold coffee! Rush protected',
   chaiLate: 'Chai!',
   life: '+1 life',
   cardFound: 'ID!',
   noId: 'No ID, no entry.',
 
   // Daily challenge results and clipboard feedback.
+  dailyResult: 'Cross to the Mess · {date}\nDay {day} · {score} pts\n{meals}',
+  'meal.mess': '🍛 Mess',
+  'meal.canteen': '🍜 Canteen',
+  noCrossings: 'No completed crossings.',
+  copy: 'Copy result',
+  copied: 'Copied',
+  copyFailed: 'Copy failed. Copy manually.',
 
   // Shown until the first move of a run. The board has the keys after a restart.
   'start.click': 'Click the board, or Tab to it and press an arrow key, to start running',
@@ -238,6 +244,7 @@ export default {
   'say.soon': '{seconds} seconds left.',
   'say.samosa': 'Samosa.',
   'say.chai': 'Chai.',
+  'say.coffee': 'Cold coffee protects your rush.',
   'say.life': 'Extra life.',
   'say.points': '{points} points.',
   'say.seconds': '{seconds} more seconds.',

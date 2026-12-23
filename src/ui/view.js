@@ -30,12 +30,13 @@ svg{width:16px;height:16px;fill:none;stroke:currentColor;stroke-width:1.7;stroke
 .practice{position:absolute;z-index:1;top:45%;left:10%}
 .practice:not(:focus),.live{position:absolute;clip-path:inset(50%);width:1px;height:1px;overflow:hidden}
 .overlay{position:absolute;inset:0;display:grid;place-items:center;overflow:auto;padding:16px;background:#0009}
+.result{white-space:pre-line}
 .count{position:absolute;inset:0;display:grid;place-items:center;margin:0;color:#fff;font:900 clamp(72px,24vmin,160px)/1 Lato,Arial,sans-serif;text-shadow:0 2px 8px #000;pointer-events:none}
 .count.a{animation:pa .9s ease-out both}
 .count.b{animation:pb .9s ease-out both}
 @keyframes pa{from{transform:scale(1.4);opacity:0}30%{transform:scale(1);opacity:1}}
 @keyframes pb{from{transform:scale(1.4);opacity:0}30%{transform:scale(1);opacity:1}}
-.card{max-width:320px;padding:1.25rem 1.5rem;border-radius:.285rem;background:#fff;box-shadow:0 2px 10px #0004;text-align:center}
+.card{max-width:320px;padding:10px 16px;border-radius:.285rem;background:#fff;box-shadow:0 2px 10px #0004;text-align:center}
 h2{margin:0;line-height:1.2}
 .card p{margin:.6em 0}
 .btn{min-height:44px;padding:0 12px;margin:3px;border-radius:.285rem;background:var(--accent);color:var(--accent-text);font-weight:700}
@@ -67,6 +68,9 @@ const HTML = `
   <div class="overlay" data-el="overlay" hidden>
     <div class="card">
       <h2 data-el="overlay-title"></h2><p data-el="overlay-text"></p>
+      <div data-el="runs"></div>
+      <p class="result" data-el="result" hidden></p>
+      <button class="btn" type="button" data-el="copy" hidden></button>
       <button class="btn" type="button" data-el="overlay-btn"></button>
     </div>
   </div>
@@ -100,6 +104,8 @@ export function createView(root) {
   mountView(root);
   const $ = (name) => root.querySelector(`[data-el="${name}"]`);
   const toast = $('toast');
+  const copy = $('copy');
+  const result = $('result');
   const el = {
     practice: $('practice'),
     live: $('live'),
@@ -126,7 +132,11 @@ export function createView(root) {
 
   return {
     ...el,
-    write,
+    $, write, t,
+    result(text) {
+      result.hidden = false;
+      result.textContent = text;
+    },
 
     hud(state) {
       const { level } = state;
@@ -153,6 +163,7 @@ export function createView(root) {
       [...lives.children].forEach((dot, i) => dot.classList.toggle('on', i < state.lives));
       lives.setAttribute('aria-label', t({ id: 'label.lives', lives: state.lives }));
       $('score').textContent = state.score;
+      return true;
     },
 
     // The HUD isn't redrawn while the game is paused, so the pause card turns
@@ -174,6 +185,7 @@ export function createView(root) {
       clearTimeout(toastTimer);
       write('toast', message);
       toast.classList.add('on');
+      lastHud = '';
     },
 
     // Hides the prompt on the first step. Any other toast stays for its time.
@@ -198,15 +210,18 @@ export function createView(root) {
     hideToast() {
       clearTimeout(toastTimer);
       toast.classList.remove('on');
+      lastHud = '';
     },
 
     hideOverlay() {
-      this.resetResult?.();
+      this.scores = null;
+      $('runs').textContent = '';
+      copy.onclick = null;
+      copy.hidden = result.hidden = true;
       $('overlay').hidden = true;
     },
 
-    // Boxes on the board (px, the same units the canvas draws in) that the day
-    // banner must stay clear of: every chip, plus the toast while it shows.
+    // Boxes the camera and day banner must keep clear of, in board pixels.
     keepOutRects() {
       if (!root.querySelectorAll) return [];
       const box = root.querySelector('.chips');
@@ -242,6 +257,7 @@ export function createView(root) {
       root.querySelector('.board').lang = lang; // picks the screen reader's voice
       for (const part of root.querySelectorAll('[data-label]')) label(part, part.dataset.label);
       for (const part in said) write(part, said[part]);
+      this.scores?.(lang);
       $('live').textContent = '';
       lastHud = '';
       el.langButton.lang = code;

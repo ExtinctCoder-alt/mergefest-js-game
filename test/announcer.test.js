@@ -316,6 +316,5 @@ test('the board has one live region, and it is not the visible toast', () => {
   assert.equal(live.length, 1);
   assert.match(live[0], /data-el="live"/);
   assert.match(live[0], /aria-live="polite"/);
-  // The calendar module creates the daily copy control when a result exists.
-  assert.doesNotMatch(root.innerHTML, /<button [^>]*data-el="copy"/);
+  assert.match(root.innerHTML, /<button [^>]*data-el="copy"/);
 });

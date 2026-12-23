@@ -1,46 +1,9 @@
 import { calendarNight } from './data/calendar.js';
 import { COLS } from './game/config.js';
 import { ellipse, rect } from './sprites/shapes.js';
-import { formatResult } from './ui/result.js';
 export { calendarWords } from './i18n/en.js';
 
-// Loaded for date-specific nights and the optional daily challenge.
-export function showResult(view, announcer, date, state, crossings, translate, formatTime) {
-  const text = formatResult(date, state, crossings, translate, formatTime);
-  if (!view.result) {
-    const result = document.createElement('p');
-    result.style.whiteSpace = 'pre-line';
-    result.dataset.el = 'result';
-    const copy = document.createElement('button');
-    copy.type = 'button';
-    copy.className = 'btn';
-    copy.dataset.el = 'copy';
-    view.overlayButton.before(result, copy);
-    Object.assign(view, { result, copy, resetResult() {
-      copy.onclick = null;
-      copy.hidden = result.hidden = true;
-    } });
-  }
-  const { result, copy, write } = view;
-  result.hidden = copy.hidden = false;
-  result.textContent = text;
-  write('copy', { id: 'copy' });
-  copy.onclick = async function send() {
-    let copied = false;
-    try {
-      await navigator.clipboard.writeText(text);
-      copied = true;
-    } catch {
-      // Insecure contexts and denied permission both need manual copy.
-    }
-    if (copy.onclick !== send) return;
-    if (!copied) window.getSelection()?.selectAllChildren(result);
-    const message = [{ id: copied ? 'copied' : 'copyFailed' }];
-    write('overlay-text', message);
-    announcer.handle('toast', message);
-  };
-}
-
+// Loaded for date-specific nights.
 export function calendarEvent(date) {
   const id = calendarNight(date);
   if (!id) return null;

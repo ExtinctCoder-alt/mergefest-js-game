@@ -1,7 +1,8 @@
 import { themeColor, themeTextColor } from './ui/theme.js';
 import { addWords, lang, setLang, t } from './i18n/t.js';
-import { createGame, timeText } from './game/game.js';
+import { createGame } from './game/game.js';
 import { runOptions } from './game/daily.js';
+import { resultText } from './ui/result.js';
 import { calendarNight } from './data/calendar.js';
 import { createRenderer } from './render.js';
 import { createView } from './ui/view.js';
@@ -45,7 +46,7 @@ const here = document.currentScript?.src || document.baseURI;
 const games = new Set(); // what to call when the language changes, one per game
 
 function calendarFor(run) {
-  if (!run.daily && !calendarNight(run.date)) return null;
+  if (!calendarNight(run.date)) return null;
   return import('./calendar.js').then((module) => {
     Object.assign(en, module.calendarWords);
     return module;
@@ -113,7 +114,7 @@ class CrossToTheMess extends HTMLElement {
     view.setMuted(cues.isMuted());
 
     const showResult = () => {
-      if (run.daily) calendarModule?.showResult(view, announcer, run.date, state, crossings, t, timeText);
+      if (run.daily) view.result(resultText(run.date, state, crossings));
     };
 
     const { on, off } = listeners();
@@ -160,7 +161,6 @@ class CrossToTheMess extends HTMLElement {
           if (run.daily) crossings.push(data);
           view.hideToast();
           if (data.noId) view.toast([{ id: 'noId' }]);
-          renderer.setKeepOut(view.keepOutRects());
         } else if (type === 'toast') {
           view.toast(data);
         } else if (type === 'pause') {
@@ -181,6 +181,12 @@ class CrossToTheMess extends HTMLElement {
           view.count(0);
         } else if (type === 'over') {
           showResult();
+          const { score, day } = state;
+          const now = Date.now();
+          // Record the finish even if the player restarts while the card loads.
+          import('./runs.js').then(({ finish }) => {
+            finish(score, day, now, state.mode === 'over' && view, announcer, lang, en);
+          }, () => {});
           const text = [...data.text, { ...data, id: data.newBest ? 'newBest' : 'best' }, { ...game.state.level, id: 'campus' }];
           if (calendar) text.push({ id: 'campusDate', date: run.date });
           if (calendarFailed) text.push({ id: 'calendarFailed' });
@@ -295,8 +301,8 @@ class CrossToTheMess extends HTMLElement {
     // Direct repaints and practice turns have no interpolation interval.
     function draw(alpha, elapsed) {
       const board = practice?.state || state;
-      view.hud(board);
-      if (alpha == null ? board.meal : board.banner) renderer.setKeepOut(view.keepOutRects());
+      // Refresh the camera bounds on HUD changes and direct repaints (e.g. resize).
+      if (view.hud(board) || alpha == null || board.banner) renderer.setKeepOut(view.keepOutRects());
       renderer.draw(board, still, alpha, elapsed);
     }
 

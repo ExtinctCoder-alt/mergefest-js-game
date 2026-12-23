@@ -114,13 +114,13 @@ test('the board shows a loading message while the date module downloads', async 
   }
 });
 
-test('a failed calendar download leaves the game playable and explains missing sharing', async ({ page }) => {
+test('a failed calendar download leaves the game playable and keeps daily sharing', async ({ page }) => {
   await page.route('**/dist/calendar.js', route => route.abort());
   const board = await open(page, { daily: '', date: '2026-11-08' });
   await expect(board.locator('[data-el=toast]')).toContainText('Calendar unavailable');
   await lose(board);
-  await expect(board.locator('[data-el=overlay-text]')).toContainText('daily result sharing could not load');
-  await expect(board.getByRole('button', { name: 'Copy result' })).toHaveCount(0);
+  await expect(board.locator('[data-el=overlay-text]')).toContainText('Special nights could not load');
+  await expect(board.getByRole('button', { name: 'Copy result' })).toBeVisible();
 });
 
 test('the built game-over card shows the campus seed and calendar date for replay', async ({ page }) => {

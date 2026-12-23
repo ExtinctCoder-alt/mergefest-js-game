@@ -1,16 +1,10 @@
 import { timeText } from '../game/game.js';
 import { t } from '../i18n/t.js';
-import en, { calendarWords } from '../i18n/en.js';
 
-export function formatResult(date, { day, score }, crossings, translate, formatTime) {
-  const meals = crossings.map(({ place, time }) => translate({ id: 'meal.' + place }) + ' ' + formatTime(time));
-  return translate({
+export function resultText(date, { day, score }, crossings) {
+  const meals = crossings.map(({ place, time }) => t({ id: 'meal.' + place }) + ' ' + timeText(time));
+  return t({
     id: 'dailyResult', date, day, score: score.toLocaleString('en-US'),
-    meals: meals.join('\n') || translate({ id: 'noCrossings' }),
+    meals: meals.join('\n') || t({ id: 'noCrossings' }),
   });
-}
-
-export function resultText(date, state, crossings) {
-  Object.assign(en, calendarWords);
-  return formatResult(date, state, crossings, t, timeText);
 }
