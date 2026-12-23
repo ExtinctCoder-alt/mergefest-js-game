@@ -87,16 +87,23 @@ class CrossToTheMess extends HTMLElement {
     if (this.teardown || this.loadingCalendar) return;
     const options = () => runOptions(Number(this.getAttribute('seed')), this.hasAttribute('daily'), Date.now(), this.getAttribute('date'));
     let run = options();
+    const root = this.shadowRoot || this.attachShadow({ mode: 'open' });
+    const view = createView(root);
+    const { canvas } = view;
+    let calendarFailed = false;
     let calendarModule = calendarFor(run);
     if (calendarModule) {
       this.loadingCalendar = true;
+      view.practice.hidden = true;
+      view.prompt([{ id: 'calendarLoading' }]);
+      view.announce(t({ id: 'calendarLoading' }));
       calendarModule = await calendarModule;
       this.loadingCalendar = false;
       if (!this.isConnected) return;
+      calendarFailed = !calendarModule;
+      view.practice.hidden = false;
     }
     let calendar = calendarModule?.calendarEvent(run.date);
-    const root = this.shadowRoot || this.attachShadow({ mode: 'open' });
-    const view = createView(root);
     const announcer = createAnnouncer(view.announce);
     const crossings = [];
     const seed = run.seed ?? Math.floor(Math.random() * 2147483646) + 1;
@@ -114,8 +121,8 @@ class CrossToTheMess extends HTMLElement {
       if (!cues.isMuted()) synth.unlock();
     };
     on(window, 'keydown', unlockAudio);
-    on(view.canvas, 'pointerdown', unlockAudio);
-    on(view.canvas, 'touchstart', unlockAudio, { passive: true });
+    on(canvas, 'pointerdown', unlockAudio);
+    on(canvas, 'touchstart', unlockAudio, { passive: true });
 
     on(view.muteButton, 'click', () => {
       const next = !cues.isMuted();
@@ -148,10 +155,11 @@ class CrossToTheMess extends HTMLElement {
         } else if (type === 'restart') {
           view.practice.hidden = false;
           view.hideOverlay();
-          view.prompt([{ id: touch ? 'start.touch' : 'start.keys' }]);
+          view.prompt(prompt());
         } else if (type === 'arrive') {
           if (run.daily) crossings.push(data);
           view.hideToast();
+          if (data.noId) view.toast([{ id: 'noId' }]);
           renderer.setKeepOut(view.keepOutRects());
         } else if (type === 'toast') {
           view.toast(data);
@@ -166,14 +174,17 @@ class CrossToTheMess extends HTMLElement {
             // which browsers need before they play sound again.
             unlockAudio();
             view.hideOverlay();
-            view.canvas.focus();
+            canvas.focus();
           }
           view.count(data);
         } else if (type === 'resume') {
           view.count(0);
         } else if (type === 'over') {
           showResult();
-          view.showOverlay(data.title, [...data.text, { id: data.newBest ? 'newBest' : 'best', best: data.best }], { id: 'again' });
+          const text = [...data.text, { ...data, id: data.newBest ? 'newBest' : 'best' }, { ...game.state.level, id: 'campus' }];
+          if (calendar) text.push({ id: 'campusDate', date: run.date });
+          if (calendarFailed) text.push({ id: 'calendarFailed' });
+          view.showOverlay(data.title, text, { id: 'again' });
         }
         syncLoop();
       },
@@ -182,8 +193,8 @@ class CrossToTheMess extends HTMLElement {
     const { state } = game;
     on(view.pauseButton, 'click', game.pause);
 
-    const focusGame = () => (practice?.walk || view.canvas).focus();
-    const renderer = createRenderer(view.canvas, () => calendar);
+    const focusGame = () => (practice?.walk || canvas).focus();
+    const renderer = createRenderer(canvas, () => calendar);
     const motion = window.matchMedia?.('(prefers-reduced-motion: reduce)');
     let still = motion?.matches ?? false;
     if (motion?.addEventListener) on(motion, 'change', event => {
@@ -206,13 +217,13 @@ class CrossToTheMess extends HTMLElement {
         this.updateTheme();
       }
     });
-    const unfit = fitCanvas(view.canvas, (size) => {
+    const unfit = fitCanvas(canvas, (size) => {
       renderer.resize(size);
       draw();
     });
 
     const input = {
-      surface: view.canvas,
+      surface: canvas,
       onMove: game.move,
       onHold: game.hold,
       onPause: () => (state.paused ? game.resume() : game.pause()),
@@ -221,24 +232,31 @@ class CrossToTheMess extends HTMLElement {
     // No start button: the board is live straight away and the first move
     // starts the stopwatch.
     const touch = window.matchMedia?.('(pointer: coarse)').matches;
-    const prompt = [{ id: touch ? 'start.touch' : 'start.click' }];
-    view.prompt(prompt);
+    const prompt = () => [
+      { id: touch ? 'start.touch' : 'start.click' },
+      ...(calendarFailed ? [{ id: 'calendarFailed' }] : []),
+    ];
+    view.prompt(prompt());
 
     on(view.overlayButton, 'click', async () => {
       if (state.mode === 'over') {
         run = options();
         const pending = !calendarModule && calendarFor(run);
+        calendarFailed = false;
         if (pending) {
           view.overlayButton.disabled = true;
+          view.write('overlay-text', { id: 'calendarLoading' });
+          view.announce(t({ id: 'calendarLoading' }));
           calendarModule = await pending;
           view.overlayButton.disabled = false;
           if (!this.isConnected) return;
+          calendarFailed = !calendarModule;
         }
         calendar = calendarModule?.calendarEvent(run.date) ?? null;
         crossings.length = 0;
         game.restart(run.date && run.seed, calendar);
       } else game.resume();
-      view.canvas.focus();
+      canvas.focus();
     });
 
     function finalFrameReached() {
@@ -258,6 +276,9 @@ class CrossToTheMess extends HTMLElement {
     let unbind;
     function syncLoop() {
       const inView = !practice && visible && !document.hidden;
+      // Browsers decide who owns a swipe before pointerdown.
+      canvas.style.touchAction = state.paused || state.mode === 'over' ||
+        (state.mode === 'ready' && state.day < 2) ? 'pan-y' : 'none';
       if (inView && !unbind) unbind = bindBoard(input);
       if (!inView && unbind) {
         unbind();
@@ -285,7 +306,7 @@ class CrossToTheMess extends HTMLElement {
       if (!module) return announcer.handle('toast', [{ id: 'retryPractice' }]);
       practice = module.startPractice(view, announcer, createGame, state.level.seed, en, draw, () => {
         practice = null;
-        view.prompt(prompt);
+        view.prompt(prompt());
         draw();
         syncLoop();
       }, calendar);
@@ -304,7 +325,7 @@ class CrossToTheMess extends HTMLElement {
       if (!visible) game.pause();
       syncLoop();
     }, { threshold: Array.from({ length: 21 }, (_, i) => i / 20) });
-    observer.observe(view.canvas);
+    observer.observe(canvas);
 
     on(document, 'visibilitychange', () => {
       if (document.hidden) {
@@ -327,7 +348,7 @@ class CrossToTheMess extends HTMLElement {
       view.relabel(next());
       if (practice) return practice.repeat();
       if (state.mode === 'over') showResult();
-      if (state.mode === 'ready' && state.day === 1) announcer.handle('toast', prompt);
+      if (state.mode === 'ready' && state.day === 1) announcer.handle('toast', prompt());
       draw();
     };
     games.add(relabel);

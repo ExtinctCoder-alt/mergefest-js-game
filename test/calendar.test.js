@@ -40,11 +40,29 @@ test('ordinary dates preserve seeded levels, special dates override even day one
     assert.deepEqual(generateDay(day, seed, false, calendarEvent('2026-11-12')), generateDay(day, seed));
     for (const [night, date] of Object.entries(dates)) {
       const level = generateDay(day, seed, false, calendarEvent(date));
-      assert.equal(level.night, night);
+      if (night === 'winter' && level.night !== 'winter') {
+        assert.deepEqual(level, generateDay(day, seed));
+      } else assert.equal(level.night, night);
       assert.deepEqual(level, generateDay(day, seed, false, calendarEvent(date)));
       assert.deepEqual(generateDay(day, seed, true, calendarEvent(date)), generateDay(day, seed, true));
     }
   }
+});
+
+test('winter selects only some dinners without changing any other seeded night', () => {
+  const calendar = calendarEvent(dates.winter);
+  const seen = new Set();
+  let winter = 0;
+  for (let seed = 1; seed <= 40; seed++) for (let day = 1; day <= 15; day++) {
+    const level = generateDay(day, seed, false, calendar);
+    if (level.night === 'winter') winter++;
+    else {
+      seen.add(level.night);
+      assert.deepEqual(level, generateDay(day, seed));
+    }
+  }
+  assert.ok(winter > 200 && winter < 400, `winter dinners: ${winter}`);
+  for (const night of [null, 'rain', 'storm', 'thomso', 'powercut', 'fog']) assert.ok(seen.has(night), night);
 });
 
 test('calendar nights change the actual hazards, announce their rules in both languages and retain the date', () => {

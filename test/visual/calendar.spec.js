@@ -95,6 +95,42 @@ test('daily results still appear and can be copied after loading the date module
   await expect(result).toBeHidden();
 });
 
+test('the board shows a loading message while the date module downloads', async ({ page }) => {
+  let release;
+  const gate = new Promise(resolve => { release = resolve; });
+  await page.route('**/dist/calendar.js', async route => {
+    await gate;
+    await route.continue();
+  });
+  const mounting = open(page, { date: '2026-11-08', seed: '42' });
+  try {
+    const board = page.locator('cross-to-the-mess');
+    await expect(board.locator('canvas')).toBeVisible();
+    await expect(board.locator('[data-el=toast]')).toContainText('Loading the campus calendar');
+    await expect(board.locator('[data-el=live]')).toContainText('Loading the campus calendar');
+  } finally {
+    release();
+    await mounting;
+  }
+});
+
+test('a failed calendar download leaves the game playable and explains missing sharing', async ({ page }) => {
+  await page.route('**/dist/calendar.js', route => route.abort());
+  const board = await open(page, { daily: '', date: '2026-11-08' });
+  await expect(board.locator('[data-el=toast]')).toContainText('Calendar unavailable');
+  await lose(board);
+  await expect(board.locator('[data-el=overlay-text]')).toContainText('daily result sharing could not load');
+  await expect(board.getByRole('button', { name: 'Copy result' })).toHaveCount(0);
+});
+
+test('the built game-over card shows the campus seed and calendar date for replay', async ({ page }) => {
+  const board = await open(page, { seed: '42', date: '2026-11-08' });
+  await lose(board);
+  const text = board.locator('[data-el=overlay-text]');
+  await expect(text).toContainText('Campus #42.');
+  await expect(text).toContainText('Campus date: 2026-11-08 (IST).');
+});
+
 test('a run keeps its original night across IST midnight and refreshes on Run again', async ({ page }) => {
   await page.clock.setFixedTime(new Date('2026-11-07T18:29:59Z'));
   const board = await open(page, {});

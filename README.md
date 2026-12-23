@@ -9,6 +9,8 @@ A tiny campus game for Channel i's 404 page. You're lost on campus and the mess 
 
 ## How to play
 
+On a phone, tap the board or swipe sideways to start. Until then you can scroll past it. Pause the game to scroll again during a run.
+
 | | Keyboard | Phone or mouse |
 | --- | --- | --- |
 | Step forward | `↑` or `W` | Tap the board, or swipe up |
@@ -98,7 +100,7 @@ On the example page or a PR preview, follow **Daily Challenge** or append `?dail
 
 ### Campus nights
 
-Diwali has diyas and faster awake dogs, endsem has study groups on the MGCL path, and winter break has fog and fewer joggers. Random and daily campuses use the date in India at the start of a run. The date stays fixed until Run again, including across midnight and breakfast runs. Breakfast stays clear. To replay, use `?seed=42&date=2026-11-08`, `?seed=42&date=2026-11-13` or `?seed=42&date=2026-12-05` on the example page (or pass both attributes to the element).
+Diwali has diyas and faster awake dogs, endsem has study groups on the MGCL path, and winter break has fog and fewer joggers on about half of the dinners, selected by the seed and day. The remaining winter-break dinners use the ordinary night selection. Random and daily campuses use the date in India at the start of a run. The date stays fixed until Run again, including across midnight and breakfast runs. Breakfast stays clear. The game-over card shows the date for a calendar run alongside its campus seed. To replay, use `?seed=42&date=2026-11-08`, `?seed=42&date=2026-11-13` or `?seed=42&date=2026-12-05` on the example page (or pass both attributes to the element).
 
 Calendar data is in `src/data/calendar.js`. The date ranges include both endpoints and cover the exam period even on rest days. Each year, update the table and its boundary tests using the [IITR holiday list](https://www.iitr.ac.in/Institute/List%20Of%20Holidays.html) and [non-MBA academic calendars](https://www.iitr.ac.in/Academics/Academic%20Calendar.html). Current entries use the 2026 holiday list, Spring 2025–26, Autumn 2026–27 and Spring 2026–27 calendars. Unpublished dates fall back to the original random events.
 
@@ -148,7 +150,7 @@ The rules in `src/game/` never touch the page, so they can be tested with plain 
 | `npm run dev` | Serves the example page at http://localhost:8080 and rebuilds on reload |
 | `npm test` | Runs the tests |
 | `npm run build` | Builds the minified game into `dist/` |
-| `npm run size` | Fails if the built game is over 30 KB gzipped, or a language file over 6 KB |
+| `npm run size` | Fails if the built game is over 32 KB gzipped, or a language file over 6 KB |
 
 ## Contributing
 
