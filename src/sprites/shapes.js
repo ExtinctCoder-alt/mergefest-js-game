@@ -1,4 +1,9 @@
+import { placeText } from '../i18n/t.js';
+
 // Small drawing helpers. Sprites draw in tile units: one tile is 1 x 1.
+
+// Lato has no Devanagari letters. The browser takes those from the system's own
+// font: Nirmala UI, Noto Sans Devanagari, Kohinoor Devanagari.
 export const FONT = 'Lato, "Helvetica Neue", Arial, sans-serif';
 
 export function circle(ctx, x, y, r, fill) {
@@ -73,23 +78,25 @@ export function heart(ctx, fill) {
   ctx.fill();
 }
 
-// Words on one line, with their middle at y, in the font set on `ctx`.
-export function write(ctx, text, x, y, fill, align = 'center') {
+function place(ctx, text, x, y, align) {
   ctx.textAlign = align;
   ctx.textBaseline = 'middle';
+  return placeText ? placeText(ctx, text, x, y, align) : [x, y];
+}
+
+// Words on one line, with their middle at y, in the font set on `ctx`.
+export function write(ctx, text, x, y, fill, align = 'center') {
   ctx.fillStyle = fill;
-  ctx.fillText(text, x, y);
+  ctx.fillText(text, ...place(ctx, text, x, y, align));
 }
 
 // The same with a dark edge, for words that float over the board.
 export function writeOutlined(ctx, text, x, y, fill, align, size, edge, ink = 'rgba(14,12,34,0.85)') {
   ctx.font = `900 ${size}px ${FONT}`;
-  ctx.textAlign = align;
-  ctx.textBaseline = 'middle';
   ctx.lineJoin = 'round';
   ctx.lineWidth = edge;
   ctx.strokeStyle = ink;
-  ctx.strokeText(text, x, y);
+  ctx.strokeText(text, ...place(ctx, text, x, y, align));
   write(ctx, text, x, y, fill, align);
 }
 

@@ -10,9 +10,14 @@ import { NIGHTS } from '../src/data/nights.js';
 import { PLACES } from '../src/data/places.js';
 import { ROUTE } from '../src/data/route.js';
 import { phrase } from '../src/ui/announcer.js';
+import { resultText } from '../src/ui/result.js';
 import { createView } from '../src/ui/view.js';
-import en from '../src/i18n/en.js';
-import { t } from '../src/i18n/t.js';
+import { MENUS, CANTEEN } from '../src/data/menus.js';
+import english, { practiceWords, runWords } from '../src/i18n/en.js';
+import hi from '../src/i18n/hi.js';
+import { addWords, setLang, t } from '../src/i18n/t.js';
+
+const en = { ...english, ...practiceWords, ...runWords };
 
 // Plays the same clumsy runs every time, and returns everything they say: the
 // toasts, the end of a run, the banner, the words that float up, and what
@@ -34,6 +39,7 @@ function playRuns() {
     for (let frame = 0; frame < 6000 && state.mode !== 'over'; frame++) {
       if (frame < 4000 && state.lives === 1) state.lives = LIVES - 1; // keep it going for a while
       if (state.day === 2) state.safe = 1; // nothing hits, so some runs see the mess shut sooner on day 3
+      if (state.mode === 'won') state.level.morning = true; // dinners only: test/morning.test.js has the mornings
       if (frame % 9 === 0) {
         const roll = rng.next();
         game.move(...(roll < 0.7 ? [0, -1] : roll < 0.85 ? [1, 0] : [-1, 0]));
@@ -51,16 +57,15 @@ function playRuns() {
 
 // The fingerprint was taken from the game when its rules still sent finished
 // English sentences. It changes if you change a line, or the order of random
-// draws: if you meant to, put in the new one. Traffic spacing and manoeuvres
-// in #45 change when the same runs hit vehicles and therefore what they say.
+// draws: if you meant to, put in the new one. Last changed for the traffic behaviours in #45.
 test('English reads exactly as it did before the words moved out of the rules', () => {
   const said = playRuns();
   const all = said.join('\n');
   assert.doesNotMatch(all, /[{}]|undefined|null|NaN/);
-  for (const part of ['Rush x3!', 'Samosa! +', 'Chai! More time', '+1 life', 'Out of lives', 'From today', 'Canteen reached', 'Mess reached', 'Fog has rolled in.']) {
+  for (const part of ['Rush x3!', 'Samosa! +', 'Chai! More time', 'Cold coffee! Rush protected', 'Cold coffee protects your rush.', '+1 life', 'Out of lives', 'From today', 'Canteen reached', 'Mess reached', 'Fog has rolled in.']) {
     assert.ok(all.includes(part), `the runs never say "${part}"`);
   }
-  assert.equal(createHash('sha256').update(all).digest('hex'), '521f248beb2f3ea6bdfdba676bfa55778d87d9a93fa51e42d5e553bac89be3d2');
+  assert.equal(createHash('sha256').update(all).digest('hex'), '38203c3661ec8b17155e7e598e01d251b10be98b628a7408072e78814f962da8');
 });
 
 test('everything that has a name or a line of its own has one in English', () => {
@@ -110,4 +115,66 @@ test('the first step hides the prompt, whichever one it is, but no other toast',
   view.hidePrompt();
   assert.ok(classes.has('on'), 'the news of the day is gone too early');
   view.destroy();
+});
+
+const blanks = (line) => (line.match(/{\w+}/g) || []).sort();
+
+for (const [code, words] of Object.entries({ hi })) {
+  test(`${code} has every message, with the same blanks and as many lines`, () => {
+    const dishes = [...MENUS, ...CANTEEN].map(({ name }) => `menu.${name}`);
+    assert.deepEqual(Object.keys(words).sort(), [...Object.keys(en), ...dishes].sort());
+    for (const id of Object.keys(en)) {
+      const [ours, theirs] = [en[id], words[id]].map((w) => [w].flat());
+      assert.equal(theirs.length, ours.length, `${id} has a different number of lines`);
+      ours.forEach((line, i) => {
+        assert.ok(theirs[i].trim(), `${id} is empty`);
+        assert.deepEqual(blanks(theirs[i]), blanks(line), `${id} has different blanks`);
+      });
+    }
+  });
+}
+
+test('Hindi always says तुम to the player, never आप', () => {
+  const aap = /(?<![\p{L}\p{M}])(आप|आपका|आपकी|आपके|आपको|आपने|आपसे)(?![\p{L}\p{M}])/u;
+  assert.match('यह आप हैं', aap);
+  assert.doesNotMatch('आपस में', aap);
+  for (const [id, words] of Object.entries(hi)) for (const line of [words].flat()) assert.doesNotMatch(line, aap, id);
+});
+
+test('a message is said in the chosen language, or in English if it is missing there', (context) => {
+  context.after(() => setLang('en'));
+  assert.equal(setLang('hi'), false, 'not loaded yet');
+  assert.equal(t({ id: 'stopped' }), 'Paused');
+  addWords('hi', { ...hi, resume: undefined });
+  assert.equal(setLang('hi'), true);
+  assert.equal(t({ id: 'resume' }), 'Resume');
+  assert.equal(t({ id: 'back', place: 'road' }), 'वापस मेन रोड से शुरू।');
+  assert.equal(t({ id: 'say.mess', menu: 'kheer' }), 'मेस आ गई। डिनर: खीर।');
+  hi['hit.dog'].forEach((line, i) => assert.equal(t({ id: 'hit.dog', roll: (i + 0.5) / 3 }), line));
+});
+
+test('the end of a daily run is told in Hindi too', (context) => {
+  context.after(() => setLang('en'));
+  addWords('hi', hi);
+  setLang('hi');
+  const text = resultText('2026-12-20', { day: 2, score: 1200 }, [{ place: 'canteen', time: 17 }]);
+  assert.equal(text, 'Cross to the Mess · 2026-12-20\nदिन 2 · 1,200 पॉइंट\n🍜 कैंटीन 0:17');
+});
+
+test('the same seed gives the same run in Hindi', (context) => {
+  context.after(() => setLang('en'));
+  const run = () => {
+    const events = [];
+    const game = createGame({ seed: 7, onEvent: (type, data) => events.push([type, structuredClone(data)]) });
+    for (let i = 0; i < 3000; i++) {
+      if (i % 9 === 0) game.move(0, -1);
+      game.step(1 / 60);
+      for (const fx of game.state.fx) if (fx.says) t(fx.says);
+    }
+    return events;
+  };
+  const english = run();
+  addWords('hi', hi);
+  setLang('hi');
+  assert.deepEqual(run(), english);
 });

@@ -30,6 +30,8 @@ test('Day 1 keeps its original layout and traffic trace for 100 seeds', () => {
     for (const lane of level.lanes) {
       assert.ok(Object.hasOwn(areaLabels, lane.area));
       lane.area = areaLabels[lane.area];
+      // Cold coffee took over some samosa rolls later on.
+      for (const snack of lane.snacks || []) if (snack.kind === 'coffee') snack.kind = 'samosa';
     }
     hash.update(JSON.stringify(level));
     const rng = createRng(seed);

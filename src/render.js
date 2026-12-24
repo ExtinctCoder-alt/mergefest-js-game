@@ -1,5 +1,6 @@
 import { SPRITES, drawStudent, drawGround, drawTree, drawLamp, drawLandmark, glow, inTiles } from './sprites/index.js';
 import { COLS, ROWS, SAFE_TIME, WIN_PAUSE, HOP_TIME } from './game/config.js';
+import { lang } from './i18n/t.js';
 import { playerPosition, rushMeter } from './game/game.js';
 import { drawTrafficCue } from './sprites/traffic-cue.js';
 import { drawSnack, drawKnocked, drawFx, drawBanner, drawRush } from './sprites/effects.js';
@@ -18,6 +19,8 @@ const MIN_TILE = 34; // px; on narrow screens the camera pans sideways instead
 const FOLLOW = 0.62; // keep the student this far down the view
 
 const clamp = (v, lo, hi) => Math.max(lo, Math.min(hi, v));
+const blend = (from, to, alpha) => from + (to - from) * alpha;
+const hopArc = (p) => p.slide ? 0 : Math.sin(p.hop * Math.PI);
 
 // Where the camera should look so the student stays in view. When the whole
 // map fits, it is centred instead.
@@ -34,12 +37,30 @@ export function createRenderer(canvas) {
   const knock = { at: null, start: 0 };
   const rushUp = { mult: 1, at: -9 };
   let background, vignette;
-  let campusLevel, closed;
+  let campusLevel, closed, signs;
   const vehicles = new Map();
   let accent = null;
   let keepOut = [];
+  let hudBottom = 0;
   let drawDark = null;
   let drawFog = null;
+  const previousX = new WeakMap();
+  let previousLevel, previousPlayer, previousPosition, previousArc, previousSlide;
+  let previousMeal, previousWait;
+
+  // Save only the values that need blending before the rules mutate them.
+  function capture(state) {
+    previousLevel = state.level;
+    previousPlayer = state.player;
+    previousPosition = playerPosition(previousPlayer);
+    previousArc = hopArc(previousPlayer);
+    previousSlide = previousPlayer.slide;
+    previousMeal = state.meal;
+    previousWait = state.wait;
+    for (const lane of previousLevel.lanes) {
+      if (lane.ents) for (const e of lane.ents) previousX.set(e, e.x);
+    }
+  }
 
   function drawCampus(ctx, T, level, rows) {
     const { lanes } = level;
@@ -97,7 +118,8 @@ export function createRenderer(canvas) {
     ctx.drawImage(image, -w / 2, -h / 2, w, h);
   }
 
-  function draw(state, still = false) {
+  // Draws outside the animation loop still follow the simulation clock.
+  function draw(state, still = false, alpha = 1, elapsed = state.clock - cam.clock) {
     if (!size.width) return;
     const T = Math.max(size.width / COLS, MIN_TILE);
     const viewCols = size.width / T;
@@ -106,29 +128,53 @@ export function createRenderer(canvas) {
     const dark = night === 'powercut' || Boolean(storm);
     const wet = night === 'rain' || Boolean(storm);
     const fog = night === 'fog';
+    if (state.level !== previousLevel) alpha = 1;
+    const entityX = (e) => {
+      if (alpha === 1) return e.x;
+      const from = previousX.get(e) ?? e.x;
+      // Both ends of a wrap are off board. A blend would cross the whole lane.
+      return Math.abs(e.x - from) > COLS ? e.x : blend(from, e.x, alpha);
+    };
 
     const p = state.player;
     const pos = playerPosition(p, still);
+    let arc = hopArc(p);
+    if (alpha < 1 && p === previousPlayer && !state.hurtAt && !(still && (p.slide || previousSlide))) {
+      pos.col = blend(previousPosition.col, pos.col, alpha);
+      pos.row = blend(previousPosition.row, pos.row, alpha);
+      arc = blend(previousArc, arc, alpha);
+    }
     const dinner = state.mode === 'won' && state.meal;
-    const eaten = WIN_PAUSE - state.wait;
+    const wait = dinner === previousMeal && alpha < 1 ? blend(previousWait, state.wait, alpha) : state.wait;
+    const eaten = WIN_PAUSE - wait;
     const spot = dinner && dinnerSpot(COLS, dinner.place);
     const from = { x: pos.col + 0.5, y: pos.row + 0.5 };
     const student = dinner ? dinnerPosition(spot, from, eaten, still) : from;
     const { x: px, y: py } = student;
 
     const tx = target(px - viewCols / 2, viewCols, COLS);
-    let ty = target(py - viewRows * FOLLOW, viewRows, ROWS);
-    if (dinner) {
-      for (const r of keepOut) ty = Math.min(ty, -(r.y + r.h + 6) / T);
-    }
-    if (dinner || cam.player !== p) {
+    // Follow within the area below the controls, including on short boards.
+    // Shift back to canvas coordinates so row 0 can sit below the HUD.
+    const inset = hudBottom / T;
+    const usable = viewRows - inset;
+    let ty = target(py - usable * FOLLOW, usable, ROWS) - inset;
+    if (dinner) ty = Math.min(ty, -inset);
+    if (state.practice || dinner || cam.player !== p) {
       cam.player = p; // A new day, respawn or resize starts a fresh view.
       cam.x = tx;
       cam.y = ty;
     } else {
-      const follow = 1 - 0.85 ** ((state.clock - cam.clock) * 60);
-      cam.x += (tx - cam.x) * follow;
-      cam.y += (ty - cam.y) * follow;
+      const follow = 1 - 0.85 ** (elapsed * 60);
+      cam.x = blend(cam.x, tx, follow);
+      cam.y = blend(cam.y, ty, follow);
+    }
+    // On a short board the camera can still be catching up when an arrow
+    // appears. Its top is 0.55 tiles above the lane centre. Keep the student
+    // on screen too if there isn't room for both.
+    if (inset && !dinner) {
+      for (const f of state.fx) {
+        if (f.type === 'traffic') cam.y = Math.max(py + 0.5 - viewRows, Math.min(cam.y, f.y - 0.55 - inset));
+      }
     }
     cam.clock = state.clock;
 
@@ -150,10 +196,11 @@ export function createRenderer(canvas) {
     // Measuring a sign may start a web font load. Draw directly until it settles.
     if (document.fonts?.status === 'loading') {
       campusLevel = background = null;
-    } else if (campusLevel !== state.level || closed !== state.level.closed) {
+    } else if (campusLevel !== state.level || closed !== state.level.closed || signs !== lang) {
       background = cacheCampus(T, state.level);
       campusLevel = state.level;
       closed = state.level.closed;
+      signs = lang;
     }
     if (background) ctx.drawImage(background, 0, 0, COLS * T, ROWS * T);
     else drawCampus(ctx, T, state.level, visible);
@@ -166,9 +213,10 @@ export function createRenderer(canvas) {
       for (const s of lane.snacks || []) inTiles(ctx, T, s.col + 0.5, r + 0.5, () => drawSnack(ctx, s.kind, still ? 0 : now + s.col));
       if (!lane.ents) continue;
       for (const e of lane.ents) {
-        if (e.x > COLS + 0.2 || e.x + e.len < -0.2) continue;
-        if (e.x > ox + viewCols + 0.3 || e.x + e.len < ox - 0.3) continue;
-        inTiles(ctx, T, e.x + e.len / 2, r + 0.5, () => {
+        const x = entityX(e);
+        if (x > COLS + 0.2 || x + e.len < -0.2) continue;
+        if (x > ox + viewCols + 0.3 || x + e.len < ox - 0.3) continue;
+        inTiles(ctx, T, x + e.len / 2, r + 0.5, () => {
           if (e.cue === 'lean') ctx.rotate(0.13);
           drawEntity(e.kind || lane.kind, e, lane, T);
         }, (e.dir || lane.dir) < 0);
@@ -187,7 +235,6 @@ export function createRenderer(canvas) {
         inTiles(ctx, T, h.col + 0.5, h.row + 0.5, () => drawKnocked(ctx, h.face, now - knock.start, still));
       } else {
         const blink = !still && state.safe > 0 && Math.floor(state.safe * 10) % 2 === 1;
-        const arc = p.slide ? 0 : Math.sin(p.hop * Math.PI); // feet stay down in a slide
         if (!blink) {
           inTiles(ctx, T, px, py, () => {
             if (still && state.safe > 0) {
@@ -206,7 +253,7 @@ export function createRenderer(canvas) {
     }
 
     if (dark) {
-      const spots = litSpots(lanes, visible, storm);
+      const spots = litSpots(lanes, visible, storm, entityX);
       spots.push([px, py, 1.8, 1.8]);
       if (dinner) spots.push([spot.x, spot.tableY, 2.2, 1.6]);
       if (!drawDark) drawDark = createDark();
@@ -254,8 +301,7 @@ export function createRenderer(canvas) {
       }
       if (hasHeadlight(lane)) {
         for (const e of lane.ents) {
-          const front = lane.dir > 0 ? e.x + e.len : e.x;
-          const x = front + lane.dir * 0.35;
+          const x = entityX(e) + (lane.dir > 0 ? e.len : 0) + lane.dir * 0.35;
           const [reach, color] = fog ? [1.4, FOG_HEADLIGHT] : [0.8, HEADLIGHT];
           if (x + reach < ox || x - reach > ox + viewCols) continue;
           glow(ctx, x * T, y, reach * T, color);
@@ -266,7 +312,7 @@ export function createRenderer(canvas) {
           });
         }
       } else if (dark) {
-        for (const e of lane.ents || []) glow(ctx, (e.x + e.len / 2) * T, y, (e.len / 2 + 0.4) * T, FAINT);
+        for (const e of lane.ents || []) glow(ctx, (entityX(e) + e.len / 2) * T, y, (e.len / 2 + 0.4) * T, FAINT);
       }
     }
     for (const r of visible) {
@@ -308,16 +354,19 @@ export function createRenderer(canvas) {
       if (lane.type !== 'road') continue;
       for (const e of lane.ents) {
         if (!e.cue) continue;
+        const left = entityX(e);
         const settings = lane.traffic?.event?.settings;
         const range = lane.speed * ((settings?.cue ?? 0.5) + HOP_TIME) * (1 + (settings?.extra ?? 0));
-        if (e.x + e.len < ox - (lane.dir > 0 ? range : 0) || e.x > ox + viewCols + (lane.dir < 0 ? range : 0)) continue;
-        const center = e.x + e.len / 2;
-        const cueX = center + lane.dir * (e.cue === 'lean' ? e.len * 0.3 : -e.len * 0.43);
+        if (left + e.len < ox - (lane.dir > 0 ? range : 0) || left > ox + viewCols + (lane.dir < 0 ? range : 0)) continue;
+        const cueX = left + e.len / 2 + lane.dir * (e.cue === 'lean' ? e.len * 0.3 : -e.len * 0.43);
         const x = clamp(cueX, ox + 0.18, ox + viewCols - 0.18);
         inTiles(ctx, T, x, r + 0.5, () => drawTrafficCue(ctx, e.cue), lane.dir < 0);
       }
     }
     ctx.restore();
+
+    // Draw dropped ID card above dark, rain, and fog layers so it stays visible.
+    if (state.card) inTiles(ctx, T, state.card.col + 0.5 - ox, state.card.row + 0.5 - oy, () => drawSnack(ctx, 'card', still ? 0 : now));
 
     if (state.banner) {
       if (!accent) accent = getComputedStyle(canvas).getPropertyValue('--accent').trim() || '#6435c9';
@@ -325,8 +374,8 @@ export function createRenderer(canvas) {
     }
   }
 
-
   return {
+    capture,
     setAccent(color) {
       accent = color;
     },
@@ -340,6 +389,8 @@ export function createRenderer(canvas) {
     draw,
     setKeepOut(rects) {
       keepOut = rects;
+      hudBottom = 0;
+      for (const r of rects) hudBottom = Math.max(hudBottom, r.y + r.h + 6);
     },
   };
 }

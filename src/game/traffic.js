@@ -2,6 +2,8 @@ import { COLS } from './config.js';
 import { KINDS, TRAFFIC } from './kinds.js';
 import { createRng } from '../engine/rng.js';
 
+// Keep the original four off-board tiles unless a longer kind needs more.
+// x is the left edge, so the longest thing must fit entirely to the left.
 const LONGEST = Math.max(...Object.values(KINDS).map((k) => k.len));
 export const SPAN = COLS + Math.max(4, LONGEST);
 export const WRAP_LEFT = -LONGEST;
