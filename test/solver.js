@@ -42,8 +42,8 @@ function popHeap(heap) {
 }
 
 // A game waiting to start this day's dinner, or the breakfast run after it.
-export function gameFor(day, seed, morning = false, date = null) {
-  const game = createGame({ seed, day, calendar: calendarEvent(date) });
+export function gameFor(day, seed, morning = false, onEvent, date = null) {
+  const game = createGame({ seed, day, onEvent, calendar: calendarEvent(date) });
   if (morning) {
     Object.assign(game.state, { mode: 'won', wait: 0 });
     game.step(DT);
@@ -58,7 +58,7 @@ export function gameFor(day, seed, morning = false, date = null) {
  * by default, or HOLD_STEP's when planning a walk that is held.
  */
 export function solveDay(day, seed, { actionTicks = ACTION_TICKS, verifyMargin = false, morning = false, date = null } = {}) {
-  const sim = gameFor(day, seed, morning, date);
+  const sim = gameFor(day, seed, morning, undefined, date);
   sim.start();
 
   const { lanes, closesAt } = sim.state.level;
@@ -216,8 +216,8 @@ export function solveDay(day, seed, { actionTicks = ACTION_TICKS, verifyMargin =
 // Each window starts at the earlier of the two presses and ends just before
 // the next window. Clean moves leave the seeded traffic on the same timeline.
 function marginWindow(day, seed, offset, morning, date) {
-  const nominal = gameFor(day, seed, morning, date);
-  const shifted = gameFor(day, seed, morning, date);
+  const nominal = gameFor(day, seed, morning, undefined, date);
+  const shifted = gameFor(day, seed, morning, undefined, date);
   let start = 0;
 
   function play(game, move, press, end) {
@@ -282,7 +282,7 @@ function checkFullReplays(day, seed, moves, morning, date) {
 
 // Replays the found moves on a clean `createGame` instance using only `move` and `step`.
 export function replayAndVerify(day, seed, moves, morning = false, date = null) {
-  const game = gameFor(day, seed, morning, date);
+  const game = gameFor(day, seed, morning, undefined, date);
   let idx = 0;
   let tick = 0;
   while (game.state.mode === 'ready' || game.state.mode === 'play') {

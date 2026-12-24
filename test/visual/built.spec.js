@@ -122,6 +122,7 @@ test('five runs fit a small phone and restarting clears the highlights', async (
   await expect(top.locator('[aria-current=true]')).toContainText('250 pts');
   const overlay = board.locator('[data-el=overlay]');
   await expect(overlay).toContainText('Best: 900');
+  await expect(overlay).toContainText('CGPA: 4.3.');
   expect(await overlay.evaluate(el => el.scrollWidth <= el.clientWidth && el.scrollHeight <= el.clientHeight)).toBe(true);
   await board.locator('[data-el=lang]').dispatchEvent('click');
   await expect(board.getByRole('list', { name: 'सर्वश्रेष्ठ 5 खेल' })).toBeVisible();
@@ -144,6 +145,10 @@ test('a daily run still copies its result without the device history', async ({ 
   expect(await page.evaluate(() => window.copied)).toBe(text);
   expect(text).toContain('250 pts');
   expect(text).not.toContain('Top 5');
+  // The board already has focus after Run again, so the hint skips "click the board".
+  await board.locator('[data-el=overlay-btn]').click();
+  await expect(board.getByText('Press an arrow key to start running').first()).toBeAttached();
+  await expect(board.getByText('Click the board')).toHaveCount(0);
 });
 
 test('concurrent finishes in two tabs keep the best five after reload', async ({ context }) => {

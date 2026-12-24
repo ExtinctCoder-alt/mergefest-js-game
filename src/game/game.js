@@ -1,7 +1,7 @@
-import { COLS, ROWS, START, LIVES, HOP_TIME, HOLD_STEP, COUNTDOWN, SAFE_TIME, WIN_PAUSE, HURT_TIME, RUSH_GAP, BUMP_GAP, SNACKS, DINNER, SOON, STORM, MORNING_EVERY } from './config.js';
+import { COLS, ROWS, START, LIVES, HOP_TIME, HOLD_STEP, COUNTDOWN, SAFE_TIME, WIN_PAUSE, HURT_TIME, RUSH_GAP, BUMP_GAP, SNACKS, DINNER, CANTEEN, SOON, STORM, MORNING_EVERY } from './config.js';
 import { generateDay, morningSeed, advanceLanes, hitAt, blockerAt, isPuddle, approachingTraffic, dropCard } from './level.js';
 import { createRng } from '../engine/rng.js';
-import { CANTEEN } from '../data/menus.js';
+import { CANTEEN as CANTEEN_MENU } from '../data/menus.js';
 
 // The rules of the game, with no drawing and no DOM, so they can be tested.
 // No words either: whatever the player should read is sent as a message, a name
@@ -17,7 +17,8 @@ import { CANTEEN } from '../data/menus.js';
 // `state.clock` is a stopwatch from the first step of each day, including after
 // a restart. Traffic keeps moving while it waits in ready. The mess shuts when
 // it reaches level.closesAt; after that the student can still reach the
-// bhawan, but eats at the canteen for fewer points.
+// bhawan, but eats at the canteen, which costs points. When the canteen shuts
+// too, the student goes to bed hungry: a life is gone and the next day starts.
 //
 // After the dinner of every MORNING_EVERY-th day, `state.level.morning` is true
 // for one extra run, to breakfast. `state.day` only goes up after it.
@@ -25,7 +26,7 @@ import { CANTEEN } from '../data/menus.js';
 // `state.fx` lists short-lived effects for the renderer (dust, floating
 // text, sparkles); the rules only add them and age them.
 const FX_LIFE = { dust: 0.35, text: 1, sparkle: 0.6, bonk: 0.5, splash: 0.4, traffic: 0.45 };
-export function createGame({ seed = 1, day = 1, best = 0, calendar = null, onEvent = () => {} } = {}) {
+export function createGame({ seed = 1, day = 1, best = 0, calendar = null, onEvent: emit = () => {} } = {}) {
   let dinnerRng = createRng(seed ^ 0x5bd1e995);
   let rng = dinnerRng; // a morning swaps in its own, and leaves this one as it was
   const state = {
@@ -37,7 +38,6 @@ export function createGame({ seed = 1, day = 1, best = 0, calendar = null, onEve
     blocked: null,
     banner: null,
   };
-  const emit = (type, data) => onEvent(type, data);
   let lastTick = Math.ceil(state.level.closesAt);
   let announced = false; // has a `day` event gone out yet?
 
@@ -297,12 +297,14 @@ export function createGame({ seed = 1, day = 1, best = 0, calendar = null, onEve
     state.banner = { says: { id: night ? 'bannerNight' : 'banner', day, bhawan, night }, age: 0, long: Boolean(night) };
   }
 
-  function emitDay(sooner = false) {
+  // `hungry` is the message for a run that ended at a shut canteen.
+  function emitDay(sooner = false, hungry = null) {
     announced = true;
     const { bhawan, closesAt } = state.level;
     const night = special();
     const news = { day: state.day, bhawan, closesAt, sooner };
     if (night) news.night = night;
+    if (hungry) Object.assign(news, { hungry: hungry.id, lives: state.lives }); // it cost a life
     emit('day', news);
   }
 
@@ -311,29 +313,48 @@ export function createGame({ seed = 1, day = 1, best = 0, calendar = null, onEve
     const { level } = state;
     const noId = !level.closed && Boolean(student.card);
     const canteen = level.closed || noId;
-    const bonus = canteen ? DINNER.canteen : DINNER.mess + Math.round((level.closesAt - state.clock) * DINNER.perSecond);
-    student.score += bonus;
+    const spare = level.closesAt - state.clock; // below 0 once the mess has shut
+    // The canteen's bill grows with every second since the mess shut. Turned away
+    // for the ID card before that, it's the plain bill.
+    const points = canteen ? -CANTEEN.bill - Math.max(0, -spare) * CANTEEN.perSecond : DINNER.mess + spare * DINNER.perSecond;
+    const before = student.score;
+    student.score = Math.max(0, before + Math.round(points)); // nobody pays more than they have
     state.mode = 'won';
     stopHold(student);
     state.wait = WIN_PAUSE;
     state.meal = {
       place: canteen ? 'canteen' : 'mess',
       ...(noId && { noId }),
-      menu: canteen ? rng.pick(CANTEEN).name : level.menu,
+      menu: canteen ? rng.pick(CANTEEN_MENU).name : level.menu,
       bhawan: level.bhawan,
-      bonus,
+      bonus: student.score - before, // below 0 at the canteen
       time: state.clock,
+      morning: level.morning, // true for breakfast
     };
     emit('arrive', state.meal);
   }
 
   function closeMess() {
     state.level.closed = true;
-    emit('toast', [{ id: 'closed', roll: rng.next() }]);
+    state.level.soon = false; // the countdown starts again, for the canteen
+    lastTick = CANTEEN.opensFor;
+    emit('toast', [{ id: 'closed', roll: rng.next() }, { id: 'canteenCloses', seconds: CANTEEN.opensFor }]);
     emit('closed');
   }
 
-  function nextDay() {
+  // The canteen has shut as well. Like a hit, this ends the run on the last life,
+  // and practice ends there too.
+  function goHungry(student) {
+    const says = { id: state.level.morning ? 'hungryMorning' : 'hungry' };
+    student.lives -= 1;
+    if (student.lives <= 0 || state.practice) return end(student, says);
+    emit('hungry', { place: 'hungry', time: state.clock }); // a run like any meal, for the daily result
+    student.hurt = 0; // the run can end while the student lies flat
+    student.hurtAt = null;
+    nextDay(says);
+  }
+
+  function nextDay(hungry = null) {
     const before = state.level.closesAt - (state.level.chai || 0);
     const { seed, morning } = state.level;
     const toMorning = !morning && state.day % MORNING_EVERY === 0;
@@ -342,8 +363,9 @@ export function createGame({ seed = 1, day = 1, best = 0, calendar = null, onEve
     state.level = generateDay(state.day, seed, toMorning, calendar);
     const sooner = state.level.closesAt < before;
     // One toast for all the news: a second one would replace the first.
-    const news = [];
+    const news = hungry ? [hungry] : [];
     if (special()) news.push({ id: `night.${special()}` });
+    if (toMorning) news.push({ id: 'joke.morning', roll: rng.next() });
     if (state.level.storm) news.push({ id: 'joke.storm', roll: state.level.storm.joke });
     if (sooner) news.push({ id: 'sooner', seconds: state.level.closesAt });
     if (news.length) emit('toast', news);
@@ -351,7 +373,7 @@ export function createGame({ seed = 1, day = 1, best = 0, calendar = null, onEve
     stopHold(state);
     lastTick = Math.ceil(state.level.closesAt);
     showBanner();
-    emitDay(sooner);
+    emitDay(sooner, hungry);
   }
 
   function hit(student, lane, thing) {
@@ -362,7 +384,7 @@ export function createGame({ seed = 1, day = 1, best = 0, calendar = null, onEve
     const drop = kind === 'monkey' && !state.practice && student.lives > 1 && !student.card && !state.level.closed
       ? dropCard(state.level.lanes, p.col, p.row, state.level.closesAt - state.clock)
       : null;
-    const says = drop ? { id: 'hit.monkeyCard' } : { id: `hit.${asleep ? 'dogAsleep' : lane.hitId || kind}`, roll: rng.next() };
+    const says = drop ? { id: 'hit.monkeyCard' } : { id: `hit.${asleep ? 'dogAsleep' : lane.hitId || kind}`, roll: rng.next(), when: state.level.morning ? 'am' : 'pm' };
     student.lives -= 1;
     student.queued = null;
     stopHold(student);
@@ -394,7 +416,7 @@ export function createGame({ seed = 1, day = 1, best = 0, calendar = null, onEve
     state.best = Math.max(state.best, student.score);
     emit('over', {
       title: { id: 'outOfLives' },
-      text: [says, { id: 'reached', day: state.day, score: student.score }],
+      text: [says, { id: 'reached', day: state.day, score: student.score }, { id: 'cgpa', cgpa: cgpa(student.score) }],
       best: state.best,
       newBest,
     });
@@ -430,18 +452,17 @@ export function createGame({ seed = 1, day = 1, best = 0, calendar = null, onEve
     if (state.mode !== 'play') return;
     state.clock += dt; // a knock-down costs time too
     if (!state.level.closed && state.clock >= state.level.closesAt) closeMess();
-    if (!state.level.closed) {
-      const left = Math.ceil(state.level.closesAt - state.clock);
-      if (!state.level.soon && left <= SOON) {
-        state.level.soon = true;
-        emit('soon', SOON);
-      }
-      if (left <= SOON && left > 0 && left < lastTick) {
-        lastTick = left;
-        emit('tick', left);
-      } else if (left > lastTick) {
-        lastTick = left; // e.g. chai extended the countdown
-      }
+    const left = secondsLeft(state);
+    if (left <= 0) return goHungry(students[0]);
+    if (!state.level.soon && left <= SOON) {
+      state.level.soon = true;
+      emit('soon', SOON);
+    }
+    if (left <= SOON && left < lastTick) {
+      lastTick = left;
+      emit('tick', left);
+    } else if (left > lastTick) {
+      lastTick = left; // e.g. chai extended the countdown
     }
   }
 
@@ -574,8 +595,19 @@ export function rushMeter(rush, clock) {
   return { mult: rush.mult, steps, max: rush.mult === 3, left, ...(coffee > 0 && { coffee }) };
 }
 
+// Whole seconds until the mess shuts or, after that, until the canteen does.
+export function secondsLeft({ level, clock }) {
+  return Math.ceil(level.closesAt + (level.closed ? CANTEEN.opensFor : 0) - clock);
+}
+
 // The stopwatch: "0:07", "1:02".
 export function timeText(seconds) {
   const s = Math.floor(seconds);
   return `${Math.floor(s / 60)}:${String(s % 60).padStart(2, '0')}`;
+}
+
+// The score as a CGPA for the game-over card: 4.0 to start, 1 more for every
+// 1000 points, and never past 10.0. Counted in tenths so 2350 gives "6.4".
+export function cgpa(score) {
+  return (Math.min(100, 40 + Math.round(score / 100)) / 10).toFixed(1);
 }

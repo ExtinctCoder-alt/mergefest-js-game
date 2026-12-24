@@ -45,7 +45,7 @@ function visibleItems(level, transform, width, height, tile) {
   return { landmarks: [...landmarks], kinds: [...kinds], directions: [...directions] };
 }
 
-window.drawScene = async ({ seed, day, date, row, col = 7, width, height, moment, ticks }) => {
+window.drawScene = async ({ seed, day, date, row, col = 7, width, height, moment, ticks, morning }) => {
   await loadFonts();
   canvas.width = width;
   canvas.height = height;
@@ -53,6 +53,12 @@ window.drawScene = async ({ seed, day, date, row, col = 7, width, height, moment
   if (calendar) Object.assign(en, calendarWords);
   const game = createGame({ seed, day, calendar });
   const { state } = game;
+  if (morning) {
+    // Finish dinner, so the breakfast run comes next.
+    Object.assign(state, { mode: 'won', wait: 0 });
+    game.step(STEP);
+    state.banner = null;
+  }
   const renderer = createRenderer(canvas, () => calendar);
   renderer.resize({ width, height, dpr: 1 });
 
@@ -114,6 +120,7 @@ window.drawScene = async ({ seed, day, date, row, col = 7, width, height, moment
       ...visibleItems(state.level, transforms[1], width, height, tile),
       closed: state.level.closed,
       night: state.level.night,
+      morning: Boolean(state.level.morning),
       meal: state.meal?.place ?? null,
       knocked: state.hurtAt !== null && state.hurt > 0,
       columns: width / tile,

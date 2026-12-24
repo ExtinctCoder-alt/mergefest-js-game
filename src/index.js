@@ -156,8 +156,8 @@ class CrossToTheMess extends HTMLElement {
         } else if (type === 'restart') {
           view.practice.hidden = false;
           view.hideOverlay();
-          view.prompt(prompt());
-        } else if (type === 'arrive') {
+          view.prompt(prompt('start.keys'));
+        } else if (type === 'arrive' || type === 'hungry') {
           if (run.daily) crossings.push(data);
           view.hideToast();
           if (data.noId) view.toast([{ id: 'noId' }]);
@@ -238,8 +238,9 @@ class CrossToTheMess extends HTMLElement {
     // No start button: the board is live straight away and the first move
     // starts the stopwatch.
     const touch = window.matchMedia?.('(pointer: coarse)').matches;
-    const prompt = () => [
-      { id: touch ? 'start.touch' : 'start.click' },
+    // `desktop` is the line for players without touch.
+    const prompt = (desktop = 'start.click') => [
+      { id: touch ? 'start.touch' : desktop },
       ...(calendarFailed ? [{ id: 'calendarFailed' }] : []),
     ];
     view.prompt(prompt());
@@ -379,8 +380,8 @@ class CrossToTheMess extends HTMLElement {
       unbind?.();
       unfit();
       announcer.stop();
-      view.destroy();
-      synth.suspend();
+      view.hideToast();
+      synth.close();
     };
   }
 

@@ -13,8 +13,11 @@ export const PRIVATE = `
   hideOverlay hidePrompt hideToast isMuted keepOutRects muteButton overlayButton
   pauseButton setKeepOut setMuted setPaused showOverlay teardown updateTheme
   langButton relabel card
-  age announce area capture closesIn destroy dpr draw handle hold hud len
+  age announce area capture closesIn dpr draw handle hold hud len
   onEvent onHold onMove onPause pick resize roll says setAccent silence steps
   getUp prompt unlock soon storm morning nap range int next wait seated big fade pass vehicle
-  loadingCalendar hitId adjust paint daily surface long count
+  later most long
+  delays elapsed duration until headway safeColumns followDelay settings
+  accelerate interval extra cue brake recover
+  loadingCalendar hitId adjust paint daily surface count
 `.trim().split(/\s+/);
