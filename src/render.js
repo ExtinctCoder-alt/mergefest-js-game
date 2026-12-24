@@ -1,5 +1,6 @@
 import { SPRITES, drawStudent, drawGround, drawTree, drawLamp, drawLandmark, glow, inTiles } from './sprites/index.js';
 import { COLS, ROWS, SAFE_TIME, WIN_PAUSE, HOP_TIME } from './game/config.js';
+import { CUE_TIME, KINDS } from './game/kinds.js';
 import { lang } from './i18n/t.js';
 import { playerPosition, rushMeter } from './game/game.js';
 import { drawTrafficCue } from './sprites/traffic-cue.js';
@@ -347,23 +348,18 @@ export function createRenderer(canvas) {
 
     // Draw warnings independently of the vehicle art and above the weather
     // and darkness layers, including hazards approaching the edge of a phone.
-    ctx.save();
-    ctx.setTransform(size.dpr, 0, 0, size.dpr, -ox * T * size.dpr, -oy * T * size.dpr);
     for (const r of visible) {
-      const lane = lanes[r];
-      if (lane.type !== 'road') continue;
-      for (const e of lane.ents) {
+      const { ents, dir, speed } = lanes[r];
+      for (const e of ents || []) {
         if (!e.cue) continue;
-        const left = entityX(e);
-        const settings = lane.traffic?.event?.settings;
-        const range = lane.speed * ((settings?.cue ?? 0.5) + HOP_TIME) * (1 + (settings?.extra ?? 0));
-        if (left + e.len < ox - (lane.dir > 0 ? range : 0) || left > ox + viewCols + (lane.dir < 0 ? range : 0)) continue;
-        const cueX = left + e.len / 2 + lane.dir * (e.cue === 'lean' ? e.len * 0.3 : -e.len * 0.43);
-        const x = clamp(cueX, ox + 0.18, ox + viewCols - 0.18);
-        inTiles(ctx, T, x, r + 0.5, () => drawTrafficCue(ctx, e.cue), lane.dir < 0);
+        const lean = e.cue === 'lean';
+        const left = entityX(e) - ox;
+        const range = dir * speed * (CUE_TIME + HOP_TIME) * (lean ? 1 + KINDS.scooter.traffic.extra : 1);
+        if (left + e.len < Math.min(0, -range) || left > viewCols + Math.max(0, -range)) continue;
+        const x = left + e.len * (0.5 + dir * (lean ? 0.3 : -0.43));
+        inTiles(ctx, T, clamp(x, 0.18, viewCols - 0.18), r + 0.5 - oy, () => drawTrafficCue(ctx, e.cue), dir < 0);
       }
     }
-    ctx.restore();
 
     // Draw dropped ID card above dark, rain, and fog layers so it stays visible.
     if (state.card) inTiles(ctx, T, state.card.col + 0.5 - ox, state.card.row + 0.5 - oy, () => drawSnack(ctx, 'card', still ? 0 : now));

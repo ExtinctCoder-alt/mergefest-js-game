@@ -57,7 +57,7 @@ function playRuns() {
 
 // The fingerprint was taken from the game when its rules still sent finished
 // English sentences. It changes if you change a line, or the order of random
-// draws: if you meant to, put in the new one. Last changed when the traffic behaviours in #45 met the canteen bill.
+// draws: if you meant to, put in the new one. Last changed when the traffic behaviours in #45 met the study groups.
 test('English reads exactly as it did before the words moved out of the rules', () => {
   const said = playRuns();
   const all = said.join('\n');
@@ -65,7 +65,7 @@ test('English reads exactly as it did before the words moved out of the rules', 
   for (const part of ['Rush x3!', 'Samosa! +', 'Chai! More time', 'Cold coffee! Rush protected', 'Cold coffee protects your rush.', '+1 life', 'Out of lives', 'From today', 'Canteen reached', 'You went to bed hungry', 'Mess reached', 'Fog has rolled in.']) {
     assert.ok(all.includes(part), `the runs never say "${part}"`);
   }
-  assert.equal(createHash('sha256').update(all).digest('hex'), '9b5ffc1f5850918d02306b23e32eac0608e4f401c847dc30a816d4ab8dd09067');
+  assert.equal(createHash('sha256').update(all).digest('hex'), '82babad02a7a4812a6b9f71ed1cb3654c7b9e3134d4035b9810759260571e3a2');
 });
 
 test('everything that has a name or a line of its own has one in English', () => {

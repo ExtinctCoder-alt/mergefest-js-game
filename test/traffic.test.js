@@ -3,7 +3,7 @@ import assert from 'node:assert/strict';
 import { createGame } from '../src/game/game.js';
 import { START } from '../src/game/config.js';
 import { SPAN, advanceLanes, approachingTraffic } from '../src/game/level.js';
-import { KINDS } from '../src/game/kinds.js';
+import { CUE_TIME, KINDS } from '../src/game/kinds.js';
 import { createRng } from '../src/engine/rng.js';
 
 function road(dir, gap, speed = 2) {
@@ -102,9 +102,9 @@ function behaviourRoad(dir, gap, kind, elapsed) {
   const settings = KINDS[kind].traffic;
   lane.traffic = { day: 4, seed: 123, until: 0.1, event: null };
   if (elapsed !== null) {
-    const duration = settings.mode === 'burst'
-      ? settings.cue + settings.accelerate + settings.hold + settings.recover
-      : settings.cue + settings.brake + settings.stop + settings.accelerate;
+    const duration = settings.brake
+      ? CUE_TIME + settings.brake + settings.stop + settings.accelerate
+      : CUE_TIME + settings.accelerate + settings.hold + settings.recover;
     lane.traffic.event = { settings, elapsed, delays: [0], duration };
   }
   return lane;

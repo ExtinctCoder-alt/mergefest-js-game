@@ -6,7 +6,7 @@ import { ROUTE } from '../data/route.js';
 import { PLACES } from '../data/places.js';
 import { NIGHTS, EVENT_CHANCE } from '../data/nights.js';
 import { createRng } from '../engine/rng.js';
-import { advanceTraffic, arrivalSeconds, setUpTraffic, SPAN, WRAP_LEFT, WRAP_RIGHT } from './traffic.js';
+import { advanceTraffic, arrivalSeconds, setUpTraffic, SPAN, WARN_TIME, WRAP_LEFT, WRAP_RIGHT } from './traffic.js';
 
 export { SPAN };
 export const SIDES = [[0, -1], [1, 0], [-1, 0], [0, 1]];
@@ -233,10 +233,6 @@ export function advanceLanes(lanes, dt, rng, onWake) {
   for (let r = 0; r < lanes.length; r++) {
     const lane = lanes[r];
     if (!lane.ents) continue;
-    if (lane.traffic) {
-      advanceTraffic(lane, dt);
-      continue;
-    }
     let speed = lane.speed;
     if (lane.nap) {
       lane.nap.timer -= dt;
@@ -248,10 +244,12 @@ export function advanceLanes(lanes, dt, rng, onWake) {
       }
       if (lane.nap.sleeping) speed = 0;
     }
-    for (const e of lane.ents) {
+    const distances = lane.traffic && advanceTraffic(lane, dt);
+    for (const [i, e] of lane.ents.entries()) {
       const dir = e.dir || lane.dir;
-      e.x += speed * dir * dt;
-      if (speed) e.phase += dt;
+      const distance = distances ? distances[i] : speed * dt;
+      e.x += distance * dir;
+      if (distance > 1e-7) e.phase += dt; // a stopped vehicle's sums can be out by less
       if (dir > 0 ? e.x >= WRAP_RIGHT : e.x < WRAP_LEFT) {
         e.x -= dir * SPAN;
         if (e.warned) e.warned--;
@@ -262,20 +260,17 @@ export function advanceLanes(lanes, dt, rng, onWake) {
 
 // Use the same inset edges as hitAt. Near the board edge the next approach
 // can start before the vehicle wraps, so count that warning for the next lap.
-export function approachingTraffic(lanes, row, col, dt = 1 / 60) {
+export function approachingTraffic(lanes, row, col) {
   let first = null;
   for (let r = row; r >= row - 1; r--) {
     const lane = lanes[r];
     if (lane?.type !== 'road' || !lane.speed) continue;
-    for (const [index, e] of lane.ents.entries()) {
+    for (const e of lane.ents) {
       const dir = e.dir || lane.dir;
       const gap = dir > 0 ? col + 0.3 - (e.x + e.len) : e.x - (col + 0.7);
       const pass = gap < 0 ? 2 : 1;
-      if (e.warned >= pass) continue;
-      const distance = gap < 0 ? gap + SPAN : gap;
-      if (distance <= 0) continue;
-      const seconds = arrivalSeconds(lane, index, distance, 0.7, dt);
-      if (seconds > 0.7) continue;
+      const seconds = arrivalSeconds(lane, lane.ents.indexOf(e), gap < 0 ? gap + SPAN : gap);
+      if (e.warned >= pass || seconds <= 0 || seconds > WARN_TIME) continue;
       if (!first || seconds < first.seconds) {
         first = { vehicle: e, pass, seconds, row: r, dir, kind: e.kind || lane.kind };
       }

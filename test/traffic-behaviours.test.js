@@ -107,7 +107,7 @@ test('traffic follows the same trace when the player takes different steps', () 
 });
 
 test('a burst is deferred silently when the lane cannot reserve its extra travel', () => {
-  const lane = generateDay(15, 3).lanes[18];
+  const lane = generateDay(15, 3).lanes[19];
   assert.equal(lane.kind, 'scooter');
   const rng = createRng(3);
   while (lane.traffic.until > DT) advanceLanes([lane], DT, rng);

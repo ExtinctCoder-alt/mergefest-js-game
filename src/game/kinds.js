@@ -15,11 +15,11 @@ export const KINDS = {
   cycle: { lanes: ['road'], len: 1, speed: 2.3, from: 1 },
   rickshaw: {
     lanes: ['road'], len: 1.45, speed: 1.5, from: 1,
-    traffic: { mode: 'pickup', from: 2, cue: 0.5, brake: 0.35, stop: 1, depart: 0.5, accelerate: 0.5, interval: [2, 5], followDelay: 0.15 },
+    traffic: { from: 2, brake: 0.35, stop: 1, accelerate: 0.5, followDelay: 0.15 },
   },
   scooter: {
     lanes: ['road'], len: 1.3, speed: 3.2, from: 2,
-    traffic: { mode: 'burst', from: 4, cue: 0.5, accelerate: 0.2, hold: 0.3, recover: 0.25, extra: 0.3, interval: [2, 5] },
+    traffic: { from: 4, accelerate: 0.2, hold: 0.3, recover: 0.25, extra: 0.3 },
   },
   delivery: { lanes: ['road'], len: 1.5, speed: 4.5, from: 3 },
   buggy: { lanes: ['road'], len: 2.6, speed: 1.5, from: 1, joins: 'rickshaw', odds: 0.12, most: 1 },
@@ -27,6 +27,9 @@ export const KINDS = {
   monkey: { lanes: ['path'], len: 0.8, speed: 2.6, from: 1 },
   jogger: { lanes: ['ground'], len: 0.7, speed: 1.9, from: 1, pack: 2 },
   crowd: { lanes: [], len: 1.6, speed: 0.95, from: 3, most: 4 },
+  studyGroup: { lanes: ['path'], len: 0.59, speed: 1.4, from: 2, pack: 2 },
 };
 
-export const TRAFFIC = { from: 2, headway: 1, safeColumns: 3 };
+export const CUE_TIME = 0.5; // how long a cue shows before the vehicle changes speed
+// The ones with a brake stop for a pickup, the others put on a burst of speed.
+export const TRAFFIC = { interval: [2, 5], from: 2, headway: 1, safeColumns: 3 };

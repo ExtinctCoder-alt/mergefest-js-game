@@ -503,7 +503,7 @@ export function createGame({ seed = 1, day = 1, best = 0, onEvent = () => {} } =
       }
     }
     repeatHold(student, dt);
-    const traffic = approachingTraffic(state.level.lanes, row, pos.col, dt);
+    const traffic = approachingTraffic(state.level.lanes, row, pos.col);
     if (traffic) {
       const { vehicle, pass, kind, dir, seconds } = traffic;
       vehicle.warned = pass;
