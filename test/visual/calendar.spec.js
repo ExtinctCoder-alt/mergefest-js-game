@@ -37,6 +37,16 @@ async function open(page, attributes) {
   return board;
 }
 
+// The keys are only listened to once the board is seen on screen, which can be
+// just after it first draws, so press until the step counts.
+async function firstStep(page, board) {
+  await board.locator('canvas').focus();
+  await expect(async () => {
+    await page.keyboard.press('ArrowLeft');
+    expect(await board.evaluate(el => el.game.state.mode)).toBe('play');
+  }).toPass();
+}
+
 for (const [date, phrase] of [
   ['2026-11-08', 'Diwali! Watch for faster dogs.'],
   ['2026-11-13', 'Endsems! Students crowd the library path.'],
@@ -48,8 +58,7 @@ for (const [date, phrase] of [
     const board = await open(page, { seed: '42', date });
     expect(downloads).toBe(1);
     await expect(board.locator('[data-el=mute]')).toHaveAttribute('aria-pressed', 'true');
-    await board.locator('canvas').focus();
-    await page.keyboard.press('ArrowLeft');
+    await firstStep(page, board);
     await expect(board.locator('[data-el=live]')).toContainText(phrase);
     expect(await page.evaluate(() => window.soundStarts)).toBe(0);
   });
@@ -60,8 +69,7 @@ test('a fixed seed without a date preserves the ordinary campus even on Diwali',
   let downloads = 0;
   page.on('request', request => { if (request.url().endsWith('/dist/calendar.js')) downloads++; });
   const board = await open(page, { seed: '42' });
-  await board.locator('canvas').focus();
-  await page.keyboard.press('ArrowLeft');
+  await firstStep(page, board);
   await expect(board.locator('[data-el=live]')).toContainText('Day 1');
   await expect(board.locator('[data-el=live]')).not.toContainText('Diwali');
   expect(downloads).toBe(0);
@@ -117,9 +125,9 @@ test('the board shows a loading message while the date module downloads', async 
 test('a failed calendar download leaves the game playable and keeps daily sharing', async ({ page }) => {
   await page.route('**/dist/calendar.js', route => route.abort());
   const board = await open(page, { daily: '', date: '2026-11-08' });
-  await expect(board.locator('[data-el=toast]')).toContainText('Calendar unavailable');
+  await expect(board.locator('[data-el=toast]')).toContainText('Could not load special nights');
   await lose(board);
-  await expect(board.locator('[data-el=overlay-text]')).toContainText('Special nights could not load');
+  await expect(board.locator('[data-el=overlay-text]')).toContainText('Could not load special nights');
   await expect(board.getByRole('button', { name: 'Copy result' })).toBeVisible();
 });
 
@@ -128,15 +136,14 @@ test('the built game-over card shows the campus seed and calendar date for repla
   await lose(board);
   const text = board.locator('[data-el=overlay-text]');
   await expect(text).toContainText('Campus #42.');
-  await expect(text).toContainText('Campus date: 2026-11-08 (IST).');
+  await expect(text).toContainText('Date: 2026-11-08.');
 });
 
 test('a run keeps its original night across IST midnight and refreshes on Run again', async ({ page }) => {
   await page.clock.setFixedTime(new Date('2026-11-07T18:29:59Z'));
   const board = await open(page, {});
   await page.clock.setFixedTime(new Date('2026-11-07T18:30:00Z'));
-  await board.locator('canvas').focus();
-  await page.keyboard.press('ArrowLeft');
+  await firstStep(page, board);
   await expect(board.locator('[data-el=live]')).toContainText('Day 1');
   await expect(board.locator('[data-el=live]')).not.toContainText('Diwali');
   await lose(board);

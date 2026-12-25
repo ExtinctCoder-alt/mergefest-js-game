@@ -58,16 +58,19 @@ Build it once:
 npm run build
 ```
 
-Copy the contents of `dist/` together, including `runs.js`, `practice.js`, `calendar.js` and the `lang/` folder, and add two lines to the 404 page:
+Copy the contents of `dist/` together, including `demo.js`, `runs.js`, `practice.js`, `calendar.js` and the `lang/` folder, and add two lines to the 404 page:
 
 ```html
 <cross-to-the-mess></cross-to-the-mess>
 <script src="/cross-to-the-mess.js"></script>
 ```
 
+After a second on screen, the game loads `demo.js` to show a translucent student crossing
+the campus once. Tap the board or focus it and press an arrow key to take over from the
+start. The walk skips visitors who prefer reduced motion and stops if the board leaves view.
 The game downloads `practice.js` only when someone activates **Practice with a screen reader**.
 It downloads `calendar.js` only on a special campus date, keeping the ordinary 404 bundle small.
-Serve it as JavaScript next to the game. When hosting on another origin, allow cross-origin
+Serve all the modules as JavaScript next to the game. When hosting on another origin, allow cross-origin
 module requests. Deploy all files from the same build because they share minified property names.
 
 At game over, `runs.js` shows the five highest scores on this device and handles copying daily results.
@@ -89,9 +92,10 @@ to a `<style>` element, which only works if the policy allows inline styles.
 
 Keep a normal "Back to home" link on the page too; not everyone who lands there wants to play. `index.html` in this repo is a complete example 404 page.
 
-The element takes four optional attributes:
+The element takes five optional attributes:
 
 - `seed`: the same seed always builds the same campus, which helps when you report or fix a bug.
+- `demo="off"` skips the walk and its download.
 - `daily`: everyone gets the same campus until midnight in India (Asia/Kolkata). A positive finite `seed` takes priority. Leave both out for a random campus.
 - `date`: pin the campus calendar to an ISO date (`YYYY-MM-DD` in India). With a fixed seed, this reproduces a special night. Without a pinned date, explicit seeds retain their original behavior.
 - `theme`: one of Channel i's theme names (`violet`, `blue`, `teal`, `red`, ...). Leave it out and the game uses the theme the visitor picked in Channel i settings, or violet.
@@ -156,7 +160,7 @@ The rules in `src/game/` never touch the page, so they can be tested with plain 
 | `npm run dev` | Serves the example page at http://localhost:8080 and rebuilds on reload |
 | `npm test` | Runs the tests |
 | `npm run build` | Builds the minified game into `dist/` |
-| `npm run size` | Fails if the built game is over 34 KB gzipped, or a language file over 6 KB |
+| `npm run size` | Fails if the game or demo exceeds 34 KB gzipped, or a language file exceeds 6 KB |
 
 ## Contributing
 

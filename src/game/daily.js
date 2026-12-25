@@ -14,7 +14,7 @@ export function dailySeed(date) {
 // The same IST date drives both calendar nights and daily sharing.
 export function runOptions(seed, daily, timestamp, pinned) {
   const parsed = Date.parse(pinned);
-  const valid = !Number.isNaN(parsed) && istDate(parsed) === pinned;
+  const valid = parsed && istDate(parsed) === pinned;
   if (Number.isFinite(seed) && seed > 0) return valid ? { seed, date: pinned } : { seed };
   const date = valid ? pinned : istDate(timestamp);
   return daily ? { date, seed: dailySeed(date), daily: true } : { date };

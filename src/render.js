@@ -254,7 +254,7 @@ export function createRenderer(canvas, getCalendar) {
               ctx.globalAlpha = 0.5;
             }
             ctx.scale(1 - 0.1 * arc, 1 + 0.14 * arc); // stretch mid-hop
-            drawStudent(ctx, p.face, arc * 0.16);
+            drawStudent(ctx, p.face, arc * 0.16, p.demo);
           });
         }
       }

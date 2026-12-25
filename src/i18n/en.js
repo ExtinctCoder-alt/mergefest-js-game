@@ -62,7 +62,7 @@ export default {
   practice: 'Practice with a screen reader',
   retryPractice: 'Could not load practice.',
   calendarLoading: 'Loading the campus calendar…',
-  calendarFailed: 'Calendar unavailable. Special nights could not load.',
+  calendarFailed: 'Could not load special nights.',
   // What the game says when something goes wrong, by what hit the student (see
   // src/game/kinds.js).
   'hit.cycle': [
@@ -169,7 +169,7 @@ export default {
   best: 'Best: {best}.',
   newBest: 'New best!',
   campus: 'Campus #{seed}.',
-  campusDate: 'Campus date: {date} (IST).',
+  campusDate: 'Date: {date}.',
   again: 'Run again',
   stopped: 'Paused',
   stoppedText: 'The mess clock is paused too.',
@@ -206,6 +206,7 @@ export default {
   chaiLate: 'Chai!',
   life: '+1 life',
   cardFound: 'ID!',
+  checkpoint: 'Checkpoint!',
   noId: 'No ID, no entry.',
 
   // Daily challenge results and clipboard feedback.
@@ -222,6 +223,7 @@ export default {
   'start.click': 'Click the board, or Tab to it and press an arrow key, to start running',
   'start.keys': 'Press an arrow key to start running',
   'start.touch': 'Tap or swipe sideways',
+  'start.demo': 'Demo ·',
 
   // Parts of campus, for screen readers, and landmarks, as on their signs.
   'place.mess': 'Mess',
